@@ -1,0 +1,61 @@
+#!/command/with-contenv bashio
+# Runs Hus (SvelteKit Node server) as the non-root hus user under s6 supervision.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /usr/local/lib/hus/common.sh
+hus_set_log_level
+
+export NODE_ENV=production
+export HOST=0.0.0.0
+export PORT=3000
+export BODY_SIZE_LIMIT=2M
+export PROTOCOL_HEADER=x-forwarded-proto
+export HOST_HEADER=x-forwarded-host
+export TZ="${TZ:-Europe/Berlin}"
+
+DATABASE_URL="$(hus_database_url)"
+export DATABASE_URL
+
+# Public address for direct access. Without it, Hus is only there through Ingress,
+# and takes its address from the forwarded headers.
+if bashio::config.has_value 'origin'; then
+    ORIGIN="$(bashio::config 'origin')"
+    export ORIGIN
+fi
+
+# Home Assistant Ingress support.
+export HA_INGRESS=an
+export HA_INGRESS_VERTRAUT="${HA_INGRESS_VERTRAUT:-172.30.32.2}"
+
+case "$(bashio::config 'ha_ingress_registration' 'all')" in
+    all) export HA_INGRESS_ANMELDUNG=alle ;;
+    *) export HA_INGRESS_ANMELDUNG=eingeladen ;;
+esac
+
+case "$(bashio::config 'ha_ingress_role' 'everything')" in
+    child) export HA_INGRESS_ROLLE=kind ;;
+    *) export HA_INGRESS_ROLLE=alles ;;
+esac
+
+# Household name (optional).
+if bashio::config.has_value 'household_name'; then
+    HAUSHALT_NAME="$(bashio::config 'household_name')"
+    export HAUSHALT_NAME
+fi
+
+# Home Assistant itself, through the Supervisor: Hus knows and controls the home
+# without any setup. The token is new on every start.
+if [[ -n "${SUPERVISOR_TOKEN:-}" ]]; then
+    export HA_URL="${SUPERVISOR_API:-http://supervisor}/core"
+    export HA_TOKEN="${SUPERVISOR_TOKEN}"
+fi
+
+# The page of this app in the frontend. Also tells Hus that the Supervisor
+# provides the connection.
+HA_APP_SLUG="$(hus_self_info slug)"
+export HA_APP_SLUG
+
+bashio::log.info "Starting Hus server on port ${PORT}..."
+cd /app
+exec su-exec hus node build/index.js

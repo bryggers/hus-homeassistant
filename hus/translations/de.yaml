@@ -1,0 +1,29 @@
+configuration:
+  household_name:
+    name: Name des Haushalts
+    description: Steht in Home Assistant, falls es mehr als ein Hus gibt.
+  ha_ingress_registration:
+    name: Wer Hus öffnen darf
+    description: >-
+      „all“ (Standard): alle mit einem Konto in Home Assistant, die dort auch schalten dürfen.
+      „invited“: nur die erste Person. Alle anderen lässt jemand unter Einstellungen › Personen zu.
+  ha_ingress_role:
+    name: Was neue Personen dürfen
+    description: >-
+      „everything“ (Standard) oder „child“, also nur Licht, Rollläden und Szenen.
+      In Hus lässt sich das für jede Person ändern.
+  origin:
+    name: Öffentliche Adresse
+    description: >-
+      Adresse, unter der du Hus direkt öffnest, etwa https://hus.example.com.
+      Leer lassen, wenn du nur die Seitenleiste benutzt.
+  install_integration:
+    name: Integration installieren
+    description: >-
+      Kopiert die Integration nach /config/custom_components/hus, wenn sie fehlt oder älter ist.
+      Danach Home Assistant neu starten. Ausschalten, wenn du sie über den Marketplace verwaltest.
+  log_level:
+    name: Protokollstufe
+    description: Wie viel die App ins Protokoll schreibt.
+network:
+  3000/tcp: Direkter Zugriff, für Face ID und die App auf dem Home-Bildschirm. Beides braucht HTTPS.

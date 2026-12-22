@@ -1,0 +1,82 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "something_open": {
+        "default": "mdi:window-closed-variant",
+        "state": {
+          "on": "mdi:window-open-variant"
+        }
+      },
+      "locks": {
+        "default": "mdi:lock",
+        "state": {
+          "on": "mdi:lock-open-variant"
+        }
+      },
+      "something_stuck": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle-outline"
+        }
+      },
+      "home_assistant_connected": {
+        "default": "mdi:home-assistant"
+      },
+      "sse_connected": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:lan-connect"
+        }
+      }
+    },
+    "button": {
+      "retry_stuck": {
+        "default": "mdi:refresh"
+      },
+      "start_routine": {
+        "default": "mdi:play"
+      }
+    },
+    "event": {
+      "activity": {
+        "default": "mdi:history"
+      },
+      "routine": {
+        "default": "mdi:playlist-check"
+      }
+    },
+    "sensor": {
+      "open": {
+        "default": "mdi:door-open"
+      },
+      "lights_on": {
+        "default": "mdi:lightbulb-on-outline"
+      },
+      "not_reporting": {
+        "default": "mdi:access-point-off"
+      },
+      "routine": {
+        "default": "mdi:playlist-play",
+        "state": {
+          "running": "mdi:progress-clock",
+          "stuck": "mdi:alert-circle-outline",
+          "done": "mdi:check-circle-outline"
+        }
+      }
+    }
+  },
+  "services": {
+    "run_routine": {
+      "service": "mdi:play"
+    },
+    "retry_routine": {
+      "service": "mdi:refresh"
+    },
+    "set_covers": {
+      "service": "mdi:window-shutter"
+    },
+    "get_status": {
+      "service": "mdi:home-outline"
+    }
+  }
+}

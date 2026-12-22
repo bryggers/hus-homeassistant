@@ -1,0 +1,382 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Hus verbinden",
+        "description": "Gib die Adresse deines Hus-Servers und einen Schlüssel ein. Den Schlüssel legst du in Hus unter Einstellungen › Home Assistant › Schlüssel an, dort „schalten und lesen“ wählen.",
+        "data": {
+          "url": "Adresse (URL)",
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "url": "Adresse, unter der Home Assistant Hus erreicht, zum Beispiel {example_url}",
+          "api_key": "Beginnt mit hus_. Mit dem Bereich „lesen“ kann Home Assistant alles anzeigen, aber keine Abläufe starten und keine Rollläden fahren."
+        }
+      },
+      "hassio_confirm": {
+        "title": "Hus-App gefunden",
+        "description": "Möchtest du {name} unter {url} einrichten?"
+      },
+      "connect": {
+        "title": "Hus mit Home Assistant verbinden",
+        "description": "Hus zeigt und schaltet das Haus über Home Assistant und hat dorthin noch keine funktionierende Verbindung. Die kann es jetzt bekommen, ohne dass du einen Token kopierst.\n\nMit diesem Zugang kann Hus alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser, Tore und Alarmanlagen. Feinere Rechte kennt Home Assistant für Token nicht.",
+        "data": {
+          "connect_home_assistant": "Hus den Zugang zu Home Assistant geben",
+          "home_assistant_url": "Adresse dieses Home Assistant"
+        },
+        "data_description": {
+          "connect_home_assistant": "Legt einen Benutzer „Hus“ ohne Administratorrechte an. Er verschwindet zusammen mit dieser Integration. Nimm das Häkchen weg, wenn Hus zu einem anderen Home Assistant gehört. In den Optionen lässt sich das später nachholen.",
+          "home_assistant_url": "Unter dieser Adresse muss Hus Home Assistant erreichen."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Bei Hus neu anmelden",
+        "description": "Hus unter {url} hat den Schlüssel abgelehnt. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen neuen an und trag ihn hier ein.",
+        "data": {
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "api_key": "Beginnt mit hus_ und sollte „schalten und lesen“ dürfen."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung zu Hus ändern",
+        "description": "Ändere die Adresse oder den Schlüssel deines Hus-Servers.",
+        "data": {
+          "url": "Adresse (URL)",
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "url": "Adresse, unter der Home Assistant Hus erreicht, zum Beispiel {example_url}",
+          "api_key": "Beginnt mit hus_. Mit dem Bereich „lesen“ kann Home Assistant alles anzeigen, aber keine Abläufe starten und keine Rollläden fahren."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hus antwortet nicht. Prüfe Adresse und Netzwerk.",
+      "invalid_auth": "Hus hat den Schlüssel abgelehnt.",
+      "access_denied": "Unter dieser Adresse wird der Zugriff verweigert (HTTP 403). Vielleicht steht ein Proxy oder eine Firewall vor Hus im Weg.",
+      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "not_hus": "Unter dieser Adresse gibt es kein Hus, oder es ist zu alt für diese Integration. Auch eine Anmeldeseite vor Hus steht im Weg.",
+      "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll.",
+      "home_assistant_not_found": "Hus erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
+      "home_assistant_conflict": "Hus hat schon einen Zugang zu einem Home Assistant. Trenne ihn zuerst in Hus, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
+      "home_assistant_failed": "Hus hat die Verbindung nicht angenommen. Nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}"
+    },
+    "abort": {
+      "already_configured": "Dieser Hus-Server ist schon eingerichtet.",
+      "cannot_connect": "Die gefundene Hus-App antwortet nicht.",
+      "invalid_auth": "Die gefundene Hus-App hat einen ungültigen Schlüssel gemeldet.",
+      "access_denied": "Die gefundene Hus-App verweigert den Zugriff.",
+      "not_hus": "Die gefundene App ist nicht Hus, oder sie ist zu alt für diese Integration.",
+      "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll.",
+      "reauth_successful": "Hus hat den neuen Schlüssel angenommen.",
+      "reconfigure_successful": "Die Verbindung zu Hus ist geändert.",
+      "wrong_instance": "Unter dieser Adresse läuft ein anderes Hus. Richte es als neuen Eintrag ein."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hus-Optionen",
+        "menu_options": {
+          "connect": "Hus mit Home Assistant verbinden",
+          "settings": "Einstellungen"
+        }
+      },
+      "settings": {
+        "title": "Hus-Einstellungen",
+        "data": {
+          "polling_interval": "Abfrageabstand ohne Live-Verbindung"
+        },
+        "data_description": {
+          "polling_interval": "Hus meldet Änderungen sofort. Dieser Abstand gilt nur, solange die Live-Verbindung unterbrochen ist."
+        }
+      },
+      "connect": {
+        "title": "Hus mit Home Assistant verbinden",
+        "description": "Hus zeigt und schaltet das Haus über Home Assistant und hat dorthin keine funktionierende Verbindung. Die kann es jetzt bekommen, ohne dass du einen Token kopierst.\n\nMit diesem Zugang kann Hus alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser, Tore und Alarmanlagen. Feinere Rechte kennt Home Assistant für Token nicht.",
+        "data": {
+          "connect_home_assistant": "Hus den Zugang zu Home Assistant geben",
+          "home_assistant_url": "Adresse dieses Home Assistant"
+        },
+        "data_description": {
+          "connect_home_assistant": "Legt einen Benutzer „Hus“ ohne Administratorrechte an. Er verschwindet zusammen mit dieser Integration.",
+          "home_assistant_url": "Unter dieser Adresse muss Hus Home Assistant erreichen."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hus antwortet nicht. Prüfe Adresse und Netzwerk.",
+      "invalid_auth": "Hus hat den Schlüssel abgelehnt.",
+      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "home_assistant_not_found": "Hus erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
+      "home_assistant_conflict": "Hus hat schon einen Zugang zu einem Home Assistant. Trenne ihn zuerst in Hus, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
+      "home_assistant_failed": "Hus hat die Verbindung nicht angenommen. Nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "something_open": {
+        "name": "Etwas offen",
+        "state_attributes": {
+          "open": {
+            "name": "Offen"
+          },
+          "tilted": {
+            "name": "Gekippt"
+          },
+          "not_reporting": {
+            "name": "Ohne Meldung"
+          }
+        }
+      },
+      "locks": {
+        "name": "Schlösser",
+        "state_attributes": {
+          "unlocked": {
+            "name": "Nicht abgeschlossen"
+          },
+          "not_reporting": {
+            "name": "Ohne Meldung"
+          }
+        }
+      },
+      "something_stuck": {
+        "name": "Ablauf hängt",
+        "state_attributes": {
+          "routines": {
+            "name": "Abläufe"
+          },
+          "stuck": {
+            "name": "Hängt"
+          }
+        }
+      },
+      "home_assistant_connected": {
+        "name": "Verbindung zu Home Assistant"
+      },
+      "sse_connected": {
+        "name": "Live-Verbindung"
+      }
+    },
+    "button": {
+      "retry_stuck": {
+        "name": "Hängendes nachholen"
+      },
+      "start_routine": {
+        "name": "{routine} starten"
+      }
+    },
+    "event": {
+      "activity": {
+        "name": "Protokoll",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "unlocked": "Aufgeschlossen",
+              "locked": "Abgeschlossen",
+              "opened": "Geöffnet",
+              "closed": "Geschlossen",
+              "switched_on": "Eingeschaltet",
+              "switched_off": "Ausgeschaltet",
+              "routine_started": "Ablauf gestartet",
+              "passkey": "Passkey geändert"
+            }
+          }
+        }
+      },
+      "routine": {
+        "name": "Ablauf",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Gestartet",
+              "stuck": "Hängt",
+              "finished": "Fertig"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "open": {
+        "name": "Offene Türen und Fenster",
+        "state_attributes": {
+          "openings": {
+            "name": "Türen und Fenster"
+          }
+        }
+      },
+      "lights_on": {
+        "name": "Lichter an",
+        "state_attributes": {
+          "lights": {
+            "name": "Lichter"
+          }
+        }
+      },
+      "not_reporting": {
+        "name": "Geräte ohne Meldung",
+        "state_attributes": {
+          "devices": {
+            "name": "Geräte"
+          }
+        }
+      },
+      "routine": {
+        "name": "{routine}",
+        "state": {
+          "idle": "Ruht",
+          "running": "Läuft",
+          "stuck": "Hängt",
+          "done": "Fertig"
+        },
+        "state_attributes": {
+          "stuck": {
+            "name": "Hängt"
+          },
+          "waiting": {
+            "name": "Fehlt noch"
+          },
+          "started_at": {
+            "name": "Gestartet am"
+          },
+          "started_by": {
+            "name": "Gestartet von"
+          },
+          "last_result": {
+            "name": "Letztes Ergebnis",
+            "state": {
+              "idle": "Ruht",
+              "running": "Läuft",
+              "stuck": "Hängt",
+              "done": "Fertig"
+            }
+          },
+          "last_started_at": {
+            "name": "Zuletzt gestartet am"
+          },
+          "last_stuck": {
+            "name": "Hing beim letzten Mal"
+          },
+          "routine_id": {
+            "name": "Kennung"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "run_routine": {
+      "name": "Ablauf starten",
+      "description": "Startet einen Ablauf in Hus, das danach prüft, ob alles geklappt hat.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus-Server",
+          "description": "Nur nötig, wenn mehr als ein Hus eingerichtet ist."
+        },
+        "routine": {
+          "name": "Ablauf",
+          "description": "Name oder Kennung des Ablaufs in Hus."
+        },
+        "wait": {
+          "name": "Warten",
+          "description": "So viele Sekunden auf das Ergebnis warten, höchstens 900. Die Aktion endet früher, wenn nichts mehr aussteht."
+        }
+      }
+    },
+    "retry_routine": {
+      "name": "Ablauf nachholen",
+      "description": "Versucht noch einmal, was in einem Ablauf hängt.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus-Server",
+          "description": "Nur nötig, wenn mehr als ein Hus eingerichtet ist."
+        },
+        "routine": {
+          "name": "Ablauf",
+          "description": "Name oder Kennung des Ablaufs in Hus."
+        }
+      }
+    },
+    "set_covers": {
+      "name": "Rollläden fahren",
+      "description": "Fährt die Rollläden im ganzen Haus oder in einigen Bereichen. Vor einer offenen Tür lässt Hus sie oben, damit niemand ausgesperrt wird.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus-Server",
+          "description": "Nur nötig, wenn mehr als ein Hus eingerichtet ist."
+        },
+        "position": {
+          "name": "Position",
+          "description": "100 ist offen, 0 ist zu."
+        },
+        "area_id": {
+          "name": "Bereiche",
+          "description": "Nur die Rollläden in diesen Bereichen. Ohne Angabe alle im Haus."
+        }
+      }
+    },
+    "get_status": {
+      "name": "Stand abrufen",
+      "description": "Liefert, was offen, nicht abgeschlossen, an oder ohne Meldung ist, und alle Abläufe.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus-Server",
+          "description": "Nur nötig, wenn mehr als ein Hus eingerichtet ist."
+        }
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "{name} hat den Schlüssel abgelehnt",
+      "description": "Hus unter {url} nimmt den Schlüssel nicht mehr an. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen neuen an und trag ihn unter Einstellungen > Geräte & Dienste > Hus ein."
+    },
+    "read_only": {
+      "title": "Der Schlüssel von {name} darf nur lesen",
+      "description": "Home Assistant wollte einen Ablauf starten oder Rollläden fahren, aber der Schlüssel für Hus unter {url} darf nur lesen. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen für „schalten und lesen“ an und trag ihn unter Einstellungen > Geräte & Dienste > Hus > Neu konfigurieren ein."
+    },
+    "instance_unreachable": {
+      "title": "{name} ist nicht erreichbar",
+      "description": "Home Assistant hat mehrmals vergeblich versucht, Hus unter {url} zu erreichen. Prüfe, ob Hus läuft und ob die Adresse noch stimmt. Ändern lässt sie sich unter Einstellungen > Geräte & Dienste > Hus > Neu konfigurieren."
+    },
+    "home_assistant_disconnected": {
+      "title": "{name} ist nicht mit Home Assistant verbunden",
+      "description": "Hus unter {url} hat seit mehr als zehn Minuten keine Verbindung zu Home Assistant. Es weiß nicht, was offen ist, und kann nichts schalten. Unter Einstellungen > Geräte & Dienste > Hus > Konfigurieren lässt es sich neu verbinden. Wird dort nichts angeboten, sieh in Hus unter Einstellungen › Home Assistant nach."
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Hus hat den Schlüssel abgelehnt."
+    },
+    "read_only": {
+      "message": "Der Schlüssel für Hus darf nur lesen. Leg einen für „schalten und lesen“ an und trag ihn über „Neu konfigurieren“ ein."
+    },
+    "cannot_connect": {
+      "message": "Hus antwortet nicht."
+    },
+    "api_error": {
+      "message": "Hus meldet: {error}"
+    },
+    "entry_not_found": {
+      "message": "Diesen Hus-Eintrag gibt es nicht."
+    },
+    "entry_not_loaded": {
+      "message": "Hus ist nicht eingerichtet oder gerade nicht verbunden."
+    },
+    "entry_id_required": {
+      "message": "Es ist mehr als ein Hus eingerichtet. Gib mit entry_id an, welches gemeint ist."
+    },
+    "routine_not_found": {
+      "message": "In Hus gibt es keinen Ablauf mit dem Namen „{name}“."
+    },
+    "routine_ambiguous": {
+      "message": "„{name}“ ist in Hus nicht eindeutig: {matches}. Nimm stattdessen die Kennung in Klammern."
+    },
+    "area_refused": {
+      "message": "Hus hat die Rollläden in {area} nicht gefahren: {error}"
+    }
+  }
+}

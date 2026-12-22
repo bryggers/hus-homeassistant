@@ -1,0 +1,382 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Hus",
+        "description": "Enter the address of your Hus server and an API key. Create the key in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and choose \"schalten und lesen\" (switch and read) there.",
+        "data": {
+          "url": "URL",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "Address at which Home Assistant reaches Hus, for example {example_url}",
+          "api_key": "Starts with hus_. With the scope \"lesen\", Home Assistant can show everything, but not start routines or move covers."
+        }
+      },
+      "hassio_confirm": {
+        "title": "Hus app found",
+        "description": "Do you want to set up {name} at {url}?"
+      },
+      "connect": {
+        "title": "Connect Hus to Home Assistant",
+        "description": "Hus shows and controls the house through Home Assistant, and has no working connection to it yet. It can get one now, without copying a token.\n\nWith this access, Hus can see and control everything a normal user can, including locks, gates, and alarm systems. Home Assistant has no finer rights for tokens.",
+        "data": {
+          "connect_home_assistant": "Give Hus access to Home Assistant",
+          "home_assistant_url": "Address of this Home Assistant"
+        },
+        "data_description": {
+          "connect_home_assistant": "Creates a user \"Hus\" without administrator rights. It is removed together with this integration. Untick this if Hus belongs to another Home Assistant. You can make up for it later in the options.",
+          "home_assistant_url": "Hus has to reach Home Assistant at this address."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Hus again",
+        "description": "Hus at {url} rejected the API key. Create a new one in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys) and enter it here.",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "Starts with hus_ and should be one for \"schalten und lesen\" (switch and read)."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection to Hus",
+        "description": "Update the address or the API key of your Hus server.",
+        "data": {
+          "url": "URL",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "Address at which Home Assistant reaches Hus, for example {example_url}",
+          "api_key": "Starts with hus_. With the scope \"lesen\", Home Assistant can show everything, but not start routines or move covers."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hus does not answer. Check the address and the network.",
+      "invalid_auth": "Hus rejected the API key.",
+      "access_denied": "Something at this address refuses access (HTTP 403). A proxy or firewall in front of Hus may be in the way.",
+      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "not_hus": "There is no Hus at this address, or it is too old for this integration. A login page in front of Hus is in the way as well.",
+      "unknown": "Unexpected error. The log has the details.",
+      "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
+      "home_assistant_conflict": "Hus already has access to a Home Assistant. Disconnect it in Hus first, or untick the box to skip this. Hus says: {reason}",
+      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}"
+    },
+    "abort": {
+      "already_configured": "This Hus server is already set up.",
+      "cannot_connect": "The Hus app that was found does not answer.",
+      "invalid_auth": "The Hus app that was found sent an invalid API key.",
+      "access_denied": "The Hus app that was found refuses access.",
+      "not_hus": "The app that was found is not Hus, or it is too old for this integration.",
+      "unknown": "Unexpected error. The log has the details.",
+      "reauth_successful": "Hus accepted the new API key.",
+      "reconfigure_successful": "The connection to Hus has been changed.",
+      "wrong_instance": "There is a different Hus at this address. Add it as a new entry instead."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hus options",
+        "menu_options": {
+          "connect": "Connect Hus to Home Assistant",
+          "settings": "Settings"
+        }
+      },
+      "settings": {
+        "title": "Hus settings",
+        "data": {
+          "polling_interval": "Update interval without live connection"
+        },
+        "data_description": {
+          "polling_interval": "Hus reports changes right away. This interval only counts while the live connection is down."
+        }
+      },
+      "connect": {
+        "title": "Connect Hus to Home Assistant",
+        "description": "Hus shows and controls the house through Home Assistant, and has no working connection to it. It can get one now, without copying a token.\n\nWith this access, Hus can see and control everything a normal user can, including locks, gates, and alarm systems. Home Assistant has no finer rights for tokens.",
+        "data": {
+          "connect_home_assistant": "Give Hus access to Home Assistant",
+          "home_assistant_url": "Address of this Home Assistant"
+        },
+        "data_description": {
+          "connect_home_assistant": "Creates a user \"Hus\" without administrator rights. It is removed together with this integration.",
+          "home_assistant_url": "Hus has to reach Home Assistant at this address."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hus does not answer. Check the address and the network.",
+      "invalid_auth": "Hus rejected the API key.",
+      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
+      "home_assistant_conflict": "Hus already has access to a Home Assistant. Disconnect it in Hus first, or untick the box to skip this. Hus says: {reason}",
+      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "something_open": {
+        "name": "Something open",
+        "state_attributes": {
+          "open": {
+            "name": "Open"
+          },
+          "tilted": {
+            "name": "Tilted"
+          },
+          "not_reporting": {
+            "name": "Not reporting"
+          }
+        }
+      },
+      "locks": {
+        "name": "Locks",
+        "state_attributes": {
+          "unlocked": {
+            "name": "Not locked"
+          },
+          "not_reporting": {
+            "name": "Not reporting"
+          }
+        }
+      },
+      "something_stuck": {
+        "name": "Routine stuck",
+        "state_attributes": {
+          "routines": {
+            "name": "Routines"
+          },
+          "stuck": {
+            "name": "Stuck"
+          }
+        }
+      },
+      "home_assistant_connected": {
+        "name": "Connection to Home Assistant"
+      },
+      "sse_connected": {
+        "name": "Live connection"
+      }
+    },
+    "button": {
+      "retry_stuck": {
+        "name": "Retry what is stuck"
+      },
+      "start_routine": {
+        "name": "Start {routine}"
+      }
+    },
+    "event": {
+      "activity": {
+        "name": "Activity",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "unlocked": "Unlocked",
+              "locked": "Locked",
+              "opened": "Opened",
+              "closed": "Closed",
+              "switched_on": "Switched on",
+              "switched_off": "Switched off",
+              "routine_started": "Routine started",
+              "passkey": "Passkey changed"
+            }
+          }
+        }
+      },
+      "routine": {
+        "name": "Routine",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Started",
+              "stuck": "Stuck",
+              "finished": "Finished"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "open": {
+        "name": "Open doors and windows",
+        "state_attributes": {
+          "openings": {
+            "name": "Doors and windows"
+          }
+        }
+      },
+      "lights_on": {
+        "name": "Lights on",
+        "state_attributes": {
+          "lights": {
+            "name": "Lights"
+          }
+        }
+      },
+      "not_reporting": {
+        "name": "Devices not reporting",
+        "state_attributes": {
+          "devices": {
+            "name": "Devices"
+          }
+        }
+      },
+      "routine": {
+        "name": "{routine}",
+        "state": {
+          "idle": "Idle",
+          "running": "Running",
+          "stuck": "Stuck",
+          "done": "Done"
+        },
+        "state_attributes": {
+          "stuck": {
+            "name": "Stuck"
+          },
+          "waiting": {
+            "name": "Still to come"
+          },
+          "started_at": {
+            "name": "Started at"
+          },
+          "started_by": {
+            "name": "Started by"
+          },
+          "last_result": {
+            "name": "Last result",
+            "state": {
+              "idle": "Idle",
+              "running": "Running",
+              "stuck": "Stuck",
+              "done": "Done"
+            }
+          },
+          "last_started_at": {
+            "name": "Last started at"
+          },
+          "last_stuck": {
+            "name": "Stuck last time"
+          },
+          "routine_id": {
+            "name": "Routine ID"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "run_routine": {
+      "name": "Run routine",
+      "description": "Starts a routine in Hus, which checks afterwards whether everything worked.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus server",
+          "description": "Only necessary if more than one Hus is set up."
+        },
+        "routine": {
+          "name": "Routine",
+          "description": "Name or ID of the routine in Hus."
+        },
+        "wait": {
+          "name": "Wait",
+          "description": "Seconds to wait for the result, up to 900. The action ends earlier if nothing is left to wait for."
+        }
+      }
+    },
+    "retry_routine": {
+      "name": "Retry routine",
+      "description": "Tries again what is stuck in a routine.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus server",
+          "description": "Only necessary if more than one Hus is set up."
+        },
+        "routine": {
+          "name": "Routine",
+          "description": "Name or ID of the routine in Hus."
+        }
+      }
+    },
+    "set_covers": {
+      "name": "Set covers",
+      "description": "Moves the covers of the house or of some areas. Hus does not lower a cover in front of an open door, so nobody gets locked out.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus server",
+          "description": "Only necessary if more than one Hus is set up."
+        },
+        "position": {
+          "name": "Position",
+          "description": "100 is open, 0 is closed."
+        },
+        "area_id": {
+          "name": "Areas",
+          "description": "Only the covers in these areas. All covers of the house if left out."
+        }
+      }
+    },
+    "get_status": {
+      "name": "Get status",
+      "description": "Returns what is open, not locked, on, or not reporting, and all routines.",
+      "fields": {
+        "entry_id": {
+          "name": "Hus server",
+          "description": "Only necessary if more than one Hus is set up."
+        }
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "{name} rejected the API key",
+      "description": "Hus at {url} no longer accepts the API key. Create a new one in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Hus."
+    },
+    "read_only": {
+      "title": "The API key of {name} may only read",
+      "description": "Home Assistant wanted to start a routine or move covers, but the API key for Hus at {url} may only read. Create one for \"schalten und lesen\" (switch and read) in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Hus > Reconfigure."
+    },
+    "instance_unreachable": {
+      "title": "{name} cannot be reached",
+      "description": "Home Assistant has tried several times to reach Hus at {url}. Check whether Hus is running, and whether the address is still right. You can change it under Settings > Devices & services > Hus > Reconfigure."
+    },
+    "home_assistant_disconnected": {
+      "title": "{name} is not connected to Home Assistant",
+      "description": "Hus at {url} has had no connection to Home Assistant for more than ten minutes. It does not know what is open, and cannot switch anything. Open Settings > Devices & services > Hus > Configure to connect it again. If nothing is offered there, look under Einstellungen › Home Assistant (settings) in Hus."
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Hus rejected the API key."
+    },
+    "read_only": {
+      "message": "The API key for Hus may only read. Create one for \"schalten und lesen\" (switch and read) and enter it through Reconfigure."
+    },
+    "cannot_connect": {
+      "message": "Hus does not answer."
+    },
+    "api_error": {
+      "message": "Hus reports: {error}"
+    },
+    "entry_not_found": {
+      "message": "There is no such Hus entry."
+    },
+    "entry_not_loaded": {
+      "message": "Hus is not set up, or not connected right now."
+    },
+    "entry_id_required": {
+      "message": "More than one Hus is set up. Say which one with entry_id."
+    },
+    "routine_not_found": {
+      "message": "Hus has no routine called \"{name}\"."
+    },
+    "routine_ambiguous": {
+      "message": "\"{name}\" is ambiguous in Hus: {matches}. Use the ID in brackets instead."
+    },
+    "area_refused": {
+      "message": "Hus did not move the covers in {area}: {error}"
+    }
+  }
+}

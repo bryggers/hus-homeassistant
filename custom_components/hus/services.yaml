@@ -1,0 +1,64 @@
+run_routine:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: hus
+    routine:
+      required: true
+      example: "Ins Bett gehen"
+      selector:
+        text:
+    wait:
+      required: false
+      default: 0
+      example: 120
+      selector:
+        number:
+          min: 0
+          max: 900
+          mode: box
+          unit_of_measurement: "s"
+
+retry_routine:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: hus
+    routine:
+      required: true
+      example: "Ins Bett gehen"
+      selector:
+        text:
+
+set_covers:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: hus
+    position:
+      required: true
+      example: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    area_id:
+      required: false
+      selector:
+        area:
+          multiple: true
+
+get_status:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: hus

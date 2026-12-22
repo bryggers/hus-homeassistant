@@ -1,0 +1,11 @@
+#!/command/with-contenv bashio
+# Post-backup hook executed by Home Assistant Supervisor after a hot backup completes.
+# Removes the temporary dump file so it does not consume extra disk space or trigger restore on restart.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /usr/local/lib/hus/common.sh
+hus_set_log_level
+
+rm -f /data/backup/hus.dump /data/backup/hus.dump.time /data/backup/hus.dump.tmp /data/backup/hus.dump.unused
+bashio::log.info "Cleaned up temporary PostgreSQL backup dump."
