@@ -14,6 +14,8 @@
 
 ## The app
 
+The app build needs access to `ghcr.io/bryggers/hus:0.2.0`. While the Hus repository is private, its workflow does not publish this image. You can still use the integration with a [locally built Hus server](https://github.com/bryggers/hus#installieren).
+
 [![Add Hus to Home Assistant](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5b9ec76c_hus&repository_url=https%3A%2F%2Fgithub.com%2Fbryggers%2Fhus-homeassistant)
 
 Without the button: under **Settings > Apps > App store**, open the menu (⋮), select **Repositories**, and add `https://github.com/bryggers/hus-homeassistant`. Then install and start **Hus**.
@@ -234,6 +236,8 @@ pytest -n auto --cov
 ## Deutsch
 
 Hus ist eine selbst gehostete App, die ein Haus als Bild zeigt und über Home Assistant schaltet. Die Geräte kennt Home Assistant selbst. Diese Integration bringt deshalb nur hinein, was allein Hus weiß: ob wirklich alles zu ist, ob ein Ablauf wie „Ins Bett gehen“ geklappt hat und wer über Hus etwas geöffnet hat. Die Oberfläche ist komplett deutsch.
+
+Die App braucht das Docker-Image von Hus 0.2.0. Solange das Hus-Repo privat ist, veröffentlicht der Workflow dieses Image nicht. Die Integration funktioniert auch mit einem [selbst gebauten Hus-Server](https://github.com/bryggers/hus#installieren).
 
 **Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Home Assistant › Schlüssel** an, dort **schalten und lesen** wählen. Läuft Hus als App in Home Assistant, wird es von selbst gefunden.
 
