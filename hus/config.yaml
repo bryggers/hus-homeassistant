@@ -1,7 +1,7 @@
 name: Hus
 version: "0.2.0"
 slug: hus
-description: Your home as a picture, with lights, covers, doors, and power, through Home Assistant
+description: Your home as a floor plan, with lights, covers, doors, and power, through Home Assistant
 url: https://github.com/bryggers/hus-homeassistant
 arch:
   - aarch64

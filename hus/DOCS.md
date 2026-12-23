@@ -1,6 +1,6 @@
 # Hus
 
-Hus shows your home as a picture. A room glows while its lights are on, whatever stands open is marked, and below is what needs doing, with the button for it. This app runs Hus together with its own PostgreSQL database.
+Hus shows your home as a floor plan. A room glows while its lights are on, whatever stands open is drawn open, and below is what needs doing, with the button for it. This app runs Hus together with its own PostgreSQL database.
 
 ## Getting started
 

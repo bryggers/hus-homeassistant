@@ -4,7 +4,7 @@
 
 <h1 align="center">Hus for Home Assistant</h1>
 
-[Hus](https://github.com/bryggers/hus) is a self-hosted app that shows a house as a picture and controls it through Home Assistant. Home Assistant knows all the devices itself, so this integration only brings back what Hus alone knows:
+[Hus](https://github.com/bryggers/hus) is a self-hosted app that shows a house as a floor plan and controls it through Home Assistant. Home Assistant knows all the devices itself, so this integration only brings back what Hus alone knows:
 
 - whether everything really is closed. Tilted windows count, doors inside the house do not, and a window that does not report is not taken for a closed one.
 - whether a routine such as "going to bed" has worked, or what is stuck.
@@ -235,7 +235,7 @@ pytest -n auto --cov
 
 ## Deutsch
 
-Hus ist eine selbst gehostete App, die ein Haus als Bild zeigt und über Home Assistant schaltet. Die Geräte kennt Home Assistant selbst. Diese Integration bringt deshalb nur hinein, was allein Hus weiß: ob wirklich alles zu ist, ob ein Ablauf wie „Ins Bett gehen“ geklappt hat und wer über Hus etwas geöffnet hat. Die Oberfläche ist komplett deutsch.
+Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Home Assistant schaltet. Die Geräte kennt Home Assistant selbst. Diese Integration bringt deshalb nur hinein, was allein Hus weiß: ob wirklich alles zu ist, ob ein Ablauf wie „Ins Bett gehen“ geklappt hat und wer über Hus etwas geöffnet hat. Die Oberfläche ist komplett deutsch.
 
 Die App braucht das Docker-Image von Hus 0.2.0. Solange das Hus-Repo privat ist, veröffentlicht der Workflow dieses Image nicht. Die Integration funktioniert auch mit einem [selbst gebauten Hus-Server](https://github.com/bryggers/hus#installieren).
 

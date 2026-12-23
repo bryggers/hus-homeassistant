@@ -63,12 +63,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
 
 LABEL \
     io.hass.name="Hus" \
-    io.hass.description="Your home as a picture, with lights, covers, doors, and power, through Home Assistant" \
+    io.hass.description="Your home as a floor plan, with lights, covers, doors, and power, through Home Assistant" \
     io.hass.arch="${BUILD_ARCH}" \
     io.hass.type="addon" \
     io.hass.version="${BUILD_VERSION}" \
     org.opencontainers.image.title="Hus Home Assistant App" \
-    org.opencontainers.image.description="Your home as a picture, with lights, covers, doors, and power, through Home Assistant" \
+    org.opencontainers.image.description="Your home as a floor plan, with lights, covers, doors, and power, through Home Assistant" \
     org.opencontainers.image.source="https://github.com/bryggers/hus-homeassistant" \
     org.opencontainers.image.licenses="AGPL-3.0-or-later" \
     org.opencontainers.image.version="${BUILD_VERSION}"
