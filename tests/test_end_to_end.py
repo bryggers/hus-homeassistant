@@ -276,6 +276,23 @@ def impatient() -> Generator[None]:
         yield
 
 
+@pytest.fixture(autouse=True)
+def no_heartbeat() -> Generator[None]:
+    """Open the WebSockets of Home Assistant without a heartbeat.
+
+    When a client closes while Home Assistant is closing as well, aiohttp starts the
+    timer of the heartbeat once more, and nobody stops it. The test would fail for that.
+    """
+    response = web.WebSocketResponse
+
+    def _open(**kwargs: Any) -> web.WebSocketResponse:
+        kwargs["heartbeat"] = None
+        return response(**kwargs)
+
+    with patch("homeassistant.components.websocket_api.http.web.WebSocketResponse", _open):
+        yield
+
+
 @pytest.fixture
 async def hus() -> FakeHus:
     """Return the fake Hus."""
