@@ -41,7 +41,7 @@ Changes in Hus arrive in Home Assistant right away through a live connection. If
 
 - Home Assistant 2026.12 or newer
 - Hus 0.2 or newer. If you run it as an app, skip the rest and only confirm the discovered integration.
-- An API key for it, created in Hus under **Einstellungen › Home Assistant › Schlüssel** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
+- An API key for it, created in Hus under **Einstellungen › Technik › Schlüssel für Programme** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
 
 <!-- ha-marketplace:exclude-start -->
 ### Installation
@@ -113,7 +113,7 @@ The sensor of a routine says in its attributes what is `stuck`, how many points 
 
 Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. `switched_on` and `switched_off` are about cameras and the guest mode, `passkey` means that Face ID was set up, removed, or reset.
 
-All details are attributes of the event entity, with the German names of the Hus API: `text`, `wer` (who), `geraet` (device), and `am` (when), or for a routine `name`, `haengt` (what is stuck), `wer`, and `gestartet_am`. If Hus is told to keep names to itself (**Einstellungen › Home Assistant**), `wer` is empty.
+All details are attributes of the event entity, with the German names of the Hus API: `text`, `wer` (who), `geraet` (device), and `am` (when), or for a routine `name`, `haengt` (what is stuck), `wer`, and `gestartet_am`. If Hus is told to keep names to itself (**Einstellungen › Technik**), `wer` is empty.
 
 The same data is fired on the event bus as `hus_event`, with `event_type` set to `protokoll` or `ablauf`, and with `entry_id` and `instance_id`.
 
@@ -239,7 +239,7 @@ Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Ho
 
 Die App braucht das Docker-Image von Hus 0.2.0. Solange das Hus-Repo privat ist, veröffentlicht der Workflow dieses Image nicht. Die Integration funktioniert auch mit einem [selbst gebauten Hus-Server](https://github.com/bryggers/hus#installieren).
 
-**Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Home Assistant › Schlüssel** an, dort **schalten und lesen** wählen. Läuft Hus als App in Home Assistant, wird es von selbst gefunden.
+**Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen. Läuft Hus als App in Home Assistant, wird es von selbst gefunden.
 
 **Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
 

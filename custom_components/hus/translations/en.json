@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to Hus",
-        "description": "Enter the address of your Hus server and an API key. Create the key in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and choose \"schalten und lesen\" (switch and read) there.",
+        "description": "Enter the address of your Hus server and an API key. Create the key in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and choose \"schalten und lesen\" (switch and read) there.",
         "data": {
           "url": "URL",
           "api_key": "API key"
@@ -31,7 +31,7 @@
       },
       "reauth_confirm": {
         "title": "Sign in to Hus again",
-        "description": "Hus at {url} rejected the API key. Create a new one in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys) and enter it here.",
+        "description": "Hus at {url} rejected the API key. Create a new one in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys) and enter it here.",
         "data": {
           "api_key": "API key"
         },
@@ -332,11 +332,11 @@
   "issues": {
     "auth_failed": {
       "title": "{name} rejected the API key",
-      "description": "Hus at {url} no longer accepts the API key. Create a new one in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Hus."
+      "description": "Hus at {url} no longer accepts the API key. Create a new one in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and enter it under Settings > Devices & services > Hus."
     },
     "read_only": {
       "title": "The API key of {name} may only read",
-      "description": "Home Assistant wanted to start a routine or move covers, but the API key for Hus at {url} may only read. Create one for \"schalten und lesen\" (switch and read) in Hus under Einstellungen › Home Assistant › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Hus > Reconfigure."
+      "description": "Home Assistant wanted to start a routine or move covers, but the API key for Hus at {url} may only read. Create one for \"schalten und lesen\" (switch and read) in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and enter it under Settings > Devices & services > Hus > Reconfigure."
     },
     "instance_unreachable": {
       "title": "{name} cannot be reached",
@@ -344,7 +344,7 @@
     },
     "home_assistant_disconnected": {
       "title": "{name} is not connected to Home Assistant",
-      "description": "Hus at {url} has had no connection to Home Assistant for more than ten minutes. It does not know what is open, and cannot switch anything. Open Settings > Devices & services > Hus > Configure to connect it again. If nothing is offered there, look under Einstellungen › Home Assistant (settings) in Hus."
+      "description": "Hus at {url} has had no connection to Home Assistant for more than ten minutes. It does not know what is open, and cannot switch anything. Open Settings > Devices & services > Hus > Configure to connect it again. If nothing is offered there, look under Einstellungen › Technik (settings) in Hus."
     }
   },
   "exceptions": {

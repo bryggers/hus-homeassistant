@@ -8,7 +8,7 @@ Hus shows your home as a floor plan. A room glows while its lights are on, whate
 2. Open **Hus** in the sidebar. You are signed in with your Home Assistant account, and Hus already knows your rooms and devices. Whoever opens it first gets the first account.
 3. If something is missing, assign the device to an area in Home Assistant, and the area to a floor. Hus notices this by itself.
 
-Names, hidden devices, and which door belongs to which cover are set under **Einstellungen > Räume und Geräte**.
+Names, hidden devices, and which door belongs to which cover are set room by room: open **Einstellungen** and pick the room.
 
 To use Hus in automations and with Assist, also set up the integration:
 
@@ -27,9 +27,9 @@ Create one under **Einstellungen > Abläufe**: choose the script or scene, and a
 
 Hus closes and locks with a tap. To unlock a door or open the garage, it asks for Face ID, Touch ID, or another passkey, and the same goes for scenes and groups that contain a lock, a gate, or an alarm panel. Browsers only offer passkeys over HTTPS, and apps such as the one for Home Assistant often do not offer them at all. In that case, open Hus directly, see below.
 
-Hus does not know what a script or a switch does. If one of them opens a door, turn on **Nur mit Face ID** (only with Face ID) for it under **Einstellungen > Räume und Geräte**.
+Hus does not know what a script or a switch does. If one of them opens a door, turn on **Nur mit Face ID** (only with Face ID) for it: open **Einstellungen** and pick its room.
 
-If you do not want Hus to open anything, turn it off under **Einstellungen > Home Assistant**.
+If you do not want Hus to open anything, turn it off under **Einstellungen > Technik**.
 
 Everything else that can open a door in Home Assistant still does so without Hus.
 
@@ -67,7 +67,7 @@ The app is part of every Home Assistant backup. Before each one, it writes a con
 
 ## Troubleshooting
 
-- **A room or device is missing:** Hus shows areas with at least one device it can use. Look under **Einstellungen > Räume und Geräte**, switches and scripts are hidden there at first.
+- **A room or device is missing:** Hus shows areas with at least one device it can use. Open **Einstellungen** and pick the room, switches and scripts are hidden there at first.
 - **The integration is not discovered:** Restart Home Assistant once after the first start of the app. The log of the app says whether the integration was copied.
 - **Someone sees "Noch kein Zugang":** Let the person in under **Einstellungen > Personen**. People who may only watch in Home Assistant cannot use Hus.
 - **"Hier geht kein Face ID":** Open Hus directly over HTTPS.

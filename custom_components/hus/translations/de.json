@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Mit Hus verbinden",
-        "description": "Gib die Adresse deines Hus-Servers und einen Schlüssel ein. Den Schlüssel legst du in Hus unter Einstellungen › Home Assistant › Schlüssel an, dort „schalten und lesen“ wählen.",
+        "description": "Gib die Adresse deines Hus-Servers und einen Schlüssel ein. Den Schlüssel legst du in Hus unter Einstellungen › Technik › Schlüssel für Programme an, dort „schalten und lesen“ wählen.",
         "data": {
           "url": "Adresse (URL)",
           "api_key": "Schlüssel"
@@ -31,7 +31,7 @@
       },
       "reauth_confirm": {
         "title": "Bei Hus neu anmelden",
-        "description": "Hus unter {url} hat den Schlüssel abgelehnt. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen neuen an und trag ihn hier ein.",
+        "description": "Hus unter {url} hat den Schlüssel abgelehnt. Leg in Hus unter Einstellungen › Technik › Schlüssel für Programme einen neuen an und trag ihn hier ein.",
         "data": {
           "api_key": "Schlüssel"
         },
@@ -332,11 +332,11 @@
   "issues": {
     "auth_failed": {
       "title": "{name} hat den Schlüssel abgelehnt",
-      "description": "Hus unter {url} nimmt den Schlüssel nicht mehr an. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen neuen an und trag ihn unter Einstellungen > Geräte & Dienste > Hus ein."
+      "description": "Hus unter {url} nimmt den Schlüssel nicht mehr an. Leg in Hus unter Einstellungen › Technik › Schlüssel für Programme einen neuen an und trag ihn unter Einstellungen > Geräte & Dienste > Hus ein."
     },
     "read_only": {
       "title": "Der Schlüssel von {name} darf nur lesen",
-      "description": "Home Assistant wollte einen Ablauf starten oder Rollläden fahren, aber der Schlüssel für Hus unter {url} darf nur lesen. Leg in Hus unter Einstellungen › Home Assistant › Schlüssel einen für „schalten und lesen“ an und trag ihn unter Einstellungen > Geräte & Dienste > Hus > Neu konfigurieren ein."
+      "description": "Home Assistant wollte einen Ablauf starten oder Rollläden fahren, aber der Schlüssel für Hus unter {url} darf nur lesen. Leg in Hus unter Einstellungen › Technik › Schlüssel für Programme einen für „schalten und lesen“ an und trag ihn unter Einstellungen > Geräte & Dienste > Hus > Neu konfigurieren ein."
     },
     "instance_unreachable": {
       "title": "{name} ist nicht erreichbar",
@@ -344,7 +344,7 @@
     },
     "home_assistant_disconnected": {
       "title": "{name} ist nicht mit Home Assistant verbunden",
-      "description": "Hus unter {url} hat seit mehr als zehn Minuten keine Verbindung zu Home Assistant. Es weiß nicht, was offen ist, und kann nichts schalten. Unter Einstellungen > Geräte & Dienste > Hus > Konfigurieren lässt es sich neu verbinden. Wird dort nichts angeboten, sieh in Hus unter Einstellungen › Home Assistant nach."
+      "description": "Hus unter {url} hat seit mehr als zehn Minuten keine Verbindung zu Home Assistant. Es weiß nicht, was offen ist, und kann nichts schalten. Unter Einstellungen > Geräte & Dienste > Hus > Konfigurieren lässt es sich neu verbinden. Wird dort nichts angeboten, sieh in Hus unter Einstellungen › Technik nach."
     }
   },
   "exceptions": {
