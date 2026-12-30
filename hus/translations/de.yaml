@@ -16,7 +16,18 @@ configuration:
     name: Öffentliche Adresse
     description: >-
       Adresse, unter der du Hus direkt öffnest, etwa https://hus.example.com.
+      Es zählt nur der Anfang mit http:// oder https://, Host und Port. Die Adresse der Seitenleiste funktioniert hier nicht.
       Leer lassen, wenn du nur die Seitenleiste benutzt.
+  vapid_subject:
+    name: Kontakt für Mitteilungen
+    description: >-
+      E-Mail-Adresse oder https-Adresse für Apple, Google und Mozilla, die sie zustellen, falls damit etwas nicht stimmt.
+      Leer heißt https://github.com/bryggers/hus.
+  victoriametrics_url:
+    name: VictoriaMetrics
+    description: >-
+      Adresse deines VictoriaMetrics, etwa http://192.168.1.20:8428, falls Home Assistant über seine InfluxDB-Integration dorthin schreibt.
+      Stromkurven und frühere Läufe der Waschmaschine kommen dann von dort. Leer heißt: aus Home Assistant.
   install_integration:
     name: Integration installieren
     description: >-
@@ -26,4 +37,4 @@ configuration:
     name: Protokollstufe
     description: Wie viel die App ins Protokoll schreibt.
 network:
-  3000/tcp: Direkter Zugriff, für Face ID und die App auf dem Home-Bildschirm. Beides braucht HTTPS.
+  3000/tcp: Direkter Zugriff, für Face ID, Mitteilungen und die App auf dem Home-Bildschirm. Alles drei braucht HTTPS.

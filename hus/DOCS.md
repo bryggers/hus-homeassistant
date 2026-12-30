@@ -4,7 +4,7 @@ Hus shows your home as a floor plan. A room glows while its lights are on, whate
 
 ## Getting started
 
-1. Install and start the app.
+1. Install the app, turn on **Show in sidebar**, and start it.
 2. Open **Hus** in the sidebar. You are signed in with your Home Assistant account, and Hus already knows your rooms and devices. Whoever opens it first gets the first account.
 3. If something is missing, assign the device to an area in Home Assistant, and the area to a floor. Hus notices this by itself.
 
@@ -16,6 +16,8 @@ To use Hus in automations and with Assist, also set up the integration:
 2. Go to **Settings > Devices & services**. **Hus** is listed as discovered, and you only have to confirm it.
 
 If you manage the integration with the Marketplace, turn off `install_integration` before that.
+
+An update of the app can bring a new version of the integration. Restart Home Assistant once afterward. Until then it keeps using the old one. The log of the app says whether the integration was replaced.
 
 ## Routines
 
@@ -39,18 +41,31 @@ Without an open port, Hus is only reachable through Home Assistant. You need dir
 
 - unlocking and opening with Face ID,
 - the app on the home screen of an iPhone or iPad,
+- a notification when the dishwasher, the washing machine, or the dryer is done,
 - invitation links for people without a Home Assistant account.
 
-1. Under **Configuration > Network**, assign a host port to `3000/tcp`.
-2. Put a reverse proxy with HTTPS in front of it.
-3. Enter the public address as `origin`, and restart the app.
-4. In Hus, still in the sidebar, set a password for your account under **Einstellungen**. With it, you sign in at the public address, and there you can also set up OpenID Connect under **Anmeldung**.
+1. Under **Configuration > Network**, turn on **Show disabled ports** and assign a host port to `3000/tcp`.
+2. Put a reverse proxy with HTTPS in front of it that sends `X-Forwarded-For`. That tells Hus who is guessing passwords. Without it, one stranger could lock out everyone.
+3. Under **Options**, turn on **Show unused optional configuration options**, enter the public address as **Public address** (`origin`), and restart the app.
+4. In Hus, still in the sidebar, set a password under **Einstellungen > Konto**. With it, you sign in at the public address. It is the same account in both places.
+
+For `origin`, only the scheme (`http` or `https`), host, and port count. Anything after them is ignored, so you can paste the address from your browser. The address of the sidebar does not work, because it belongs to Home Assistant. The app ignores an address it cannot use, and says so in the log.
 
 A passkey belongs to the address at which you created it. The page in the sidebar keeps working.
 
 Hus controls your home. Do not make it available on the open internet, a VPN is enough.
 
+### Notifications
+
+Everyone turns them on for each of their devices, at the public address under **Einstellungen > Konto**. An iPhone or iPad only offers that in the app on the home screen. The keys for it are created on the first start, there is nothing to set up.
+
+### OpenID Connect
+
+If you sign in with Authentik, Keycloak, or another provider elsewhere, Hus can do that too. Once `origin` is set, enter the provider under **Einstellungen > Technik > Über einen Anbieter**. Hus shows the redirect address to register there, and asks the provider before it saves anything.
+
 ## Options
+
+Home Assistant hides options without a value until you turn on **Show unused optional configuration options**.
 
 | Option | Default | |
 |---|---|---|
@@ -58,20 +73,35 @@ Hus controls your home. Do not make it available on the open internet, a VPN is 
 | `ha_ingress_registration` | `all` | `all`: everyone with a Home Assistant account who may control something there. `invited`: only the first person, everyone else has to be let in under **Einstellungen > Personen** |
 | `ha_ingress_role` | `everything` | What new people may do. `child`: lights, covers, and scenes |
 | `origin` | | Public address for direct access, for example `https://hus.example.com` |
+| `vapid_subject` | | Contact for Apple, Google, and Mozilla, who deliver the notifications: an email address or an https address. Without it, they get `https://github.com/bryggers/hus` |
+| `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
 | `install_integration` | `true` | Copies the integration to `/config/custom_components/hus` if it is missing or older |
 | `log_level` | `info` | |
+
+Some things have no option on purpose:
+
+- **Home Assistant:** The connection comes from the Supervisor.
+- **Time zone:** It is the one of Home Assistant. If you change it there, restart the app.
+- **OpenID Connect, passwords, and what Hus may switch:** You find these in Hus under **Einstellungen > Technik**.
+- **Pictures of the apps on an Apple TV:** Hus asks Apple for each of them once, and only names the app.
+- **A screen on the wall** (`/wand`) that signs in by itself, and sending metrics to another server, need [Hus on a server of your own](https://github.com/bryggers/hus/blob/main/docs/installation.md) (in German). Prometheus can read the numbers here as well: at the public address under `/metrics`, with a key from **Einstellungen > Technik**.
+
+If you changed something in `/config/custom_components/hus`, back it up and turn off `install_integration` before you start the app. It replaces an older version of the integration, including your changes. A folder it cannot identify stays as it is.
 
 ## Backup
 
 The app is part of every Home Assistant backup. Before each one, it writes a consistent copy of its database, and after a restore it loads that copy on the next start. The database it replaces is kept until the app has started once more. If a backup breaks off halfway, the copy stays behind, but the app notices that it is outdated and leaves the database alone.
 
+If you get a Docker server later, a Home Assistant backup is enough to [move Hus there](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German). There is no way back into the app.
+
 ## Troubleshooting
 
 - **A room or device is missing:** Hus shows areas with at least one device it can use. Open **Einstellungen** and pick the room, switches and scripts are hidden there at first.
-- **The integration is not discovered:** Restart Home Assistant once after the first start of the app. The log of the app says whether the integration was copied.
+- **The integration is not discovered:** Restart Home Assistant once after the first start of the app. The log of the app says whether the integration was copied. If the log says that discovery failed, restart the app as well.
 - **Someone sees "Noch kein Zugang":** Let the person in under **Einstellungen > Personen**. People who may only watch in Home Assistant cannot use Hus.
 - **"Hier geht kein Face ID":** Open Hus directly over HTTPS.
 - **The device with your passkey is gone:** Somebody else resets it under **Einstellungen > Personen**. If you are on your own, invite yourself a second account from the sidebar, and do it with that one.
+- **The app does not start after a power failure:** On a slow SD card, its database can need several minutes to recover. The app waits up to ten.
 - **The app does not start after a restore:** The log says "The backup could not be loaded". Restore another backup of the app.
 
 Hus itself is in German.

@@ -1,0 +1,358 @@
+"""Test the start scripts of the Home Assistant app without a container.
+
+They run in Bash as they are, only below a folder of their own. A few stand-ins play
+what the base image brings along: bashio with the options, the Supervisor behind curl,
+PostgreSQL, and Hus itself, which writes down the environment it was started with.
+"""
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from typing import Any
+
+import pytest
+import yaml
+
+REPO = Path(__file__).parent.parent
+ROOTFS = REPO / "hus" / "rootfs"
+S6 = "etc/s6-overlay"
+RUN_HUS = f"{S6}/s6-rc.d/hus/run"
+INIT_HUS = f"{S6}/scripts/init-hus.sh"
+INIT_DATABASE = f"{S6}/scripts/init-database.sh"
+DISCOVERY = f"{S6}/scripts/discovery.sh"
+INSTALL = "usr/local/bin/hus-install-integration"
+
+# What the scripts read and write, as it is called in the container
+FOLDERS = ("/data", "/config", "/app", "/run", "/etc/s6-overlay", "/usr/local", "/usr/share/hus")
+
+BASHIO = r"""
+bashio::config.has_value() { [[ -n "$(jq -r --arg k "$1" '.[$k] // empty' "${ROOT}/options.json")" ]]; }
+bashio::config.true() { [[ "$(jq -r --arg k "$1" '.[$k]' "${ROOT}/options.json")" == true ]]; }
+bashio::config() { jq -rj --arg k "$1" --arg d "${2:-}" '.[$k] // $d' "${ROOT}/options.json"; }
+bashio::log.level() { echo "$1" > "${ROOT}/log_level"; }
+for level in trace debug info notice warning error fatal; do
+    eval "bashio::log.${level}() { echo \"${level}: \$*\" >> \"\${ROOT}/log\"; }"
+done
+"""
+
+COMMANDS = {
+    "su-exec": 'shift; exec "$@"',
+    "chown": ":",
+    "sleep": 'echo "$1" >> "${ROOT}/slept"',
+    # Nobody wants to wait for the real number of attempts
+    "seq": 'echo "$*" > "${ROOT}/attempts"; echo 1 2 3',
+    "hostname": "echo local-hus",
+    "curl": """for address; do :; done
+echo "$*" >> "${ROOT}/curl"
+[[ "${address}" == */gesundheit ]] && exit 0
+[[ -s "${ROOT}/answers${address#http://supervisor}" ]] && exec cat "${ROOT}/answers${address#http://supervisor}"
+exit 22""",
+    "pg_isready": '[[ -e "${ROOT}/postgres-ready" ]]',
+    "initdb": 'mkdir -p "$2" && touch "$2/PG_VERSION" "$2/postgresql.conf"',
+}
+
+
+@pytest.fixture(autouse=True)
+def berlin_time_zone() -> None:
+    """Replace the fixture for all other tests, nobody needs Home Assistant here."""
+
+
+class App:
+    """The files of the app below a folder, and a way to run its scripts there."""
+
+    def __init__(self, root: Path) -> None:
+        """Copy the files and set up everything around them."""
+        self.root = root
+        shutil.copytree(ROOTFS, root, dirs_exist_ok=True)
+        for script in [path for path in root.rglob("*") if path.is_file()]:
+            text = script.read_text(encoding="utf-8").replace(
+                "#!/command/with-contenv bashio\n", '#!/bin/bash\nsource "${ROOT}/bashio.sh"\n'
+            )
+            for folder in FOLDERS:
+                text = re.sub(rf"(?<![\w.}}]){folder}(?=[/\"\s]|$)", f"{root}{folder}", text)
+            script.write_text(text, encoding="utf-8")
+        shutil.copytree(
+            REPO / "custom_components" / "hus",
+            root / "usr/share/hus/custom_components/hus",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        self.write("bashio.sh", BASHIO)
+        for name, body in COMMANDS.items():
+            self.write(f"bin/{name}", f"#!/bin/bash\n{body}\n").chmod(0o755)
+        self.write(
+            "app/build/index.js",
+            "require('fs').writeFileSync(process.env.ROOT + '/env', JSON.stringify(process.env))",
+        )
+        self.write(
+            "app/node_modules/web-push/index.js",
+            "exports.generateVAPIDKeys = () => ({ publicKey: 'public', privateKey: 'private' })",
+        )
+        self.write("data/secrets/db_password", "p/w")
+        self.write("data/secrets/vapid.json", '{"publicKey": "a", "privateKey": "b"}')
+        self.write(
+            "answers/addons/self/info", '{"data": {"slug": "abc_hus", "hostname": "abc-hus"}}'
+        )
+        for folder in ("config", "run/postgresql", "run/s6/basedir/bin"):
+            (root / folder).mkdir(parents=True, exist_ok=True)
+        self.options()
+
+    def write(self, name: str, text: str) -> Path:
+        """Write a file and return it."""
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def read(self, name: str) -> str:
+        """Return the content of a file, or nothing if it does not exist."""
+        path = self.root / name
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def options(self, **changes: Any) -> None:
+        """Set the options, everything else is what the app comes with."""
+        config = yaml.safe_load((REPO / "hus" / "config.yaml").read_text(encoding="utf-8"))
+        assert changes.keys() <= config["schema"].keys()
+        self.write("options.json", json.dumps({**config["options"], **changes}))
+
+    def run(self, script: str, *arguments: str) -> int:
+        """Run a script and return its exit code."""
+        result = subprocess.run(  # noqa: S603
+            [self.root / script, *arguments],
+            env={
+                "PATH": f"{self.root}/bin:{os.environ['PATH']}",
+                "ROOT": str(self.root),
+                "SUPERVISOR_TOKEN": "token",
+                "TZ": "Europe/Helsinki",
+            },
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.output = f"{result.stdout.decode()}{result.stderr.decode()}{self.read('log')}"
+        return result.returncode
+
+    def start_hus(self, **options: Any) -> dict[str, str]:
+        """Start Hus with these options and return the environment it sees."""
+        self.options(**options)
+        assert self.run(RUN_HUS) == 0, self.output
+        environment: dict[str, str] = json.loads(self.read("env"))
+        return environment
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> App:
+    """Return the app in a folder of its own."""
+    return App(tmp_path / "root")
+
+
+def test_versions_agree() -> None:
+    """Test the app, the image of Hus in it, and the integration are of the same version.
+
+    A fourth number is an update of the app itself on top of the same Hus.
+    """
+    version: str = yaml.safe_load((REPO / "hus/config.yaml").read_text())["version"]
+    hus = ".".join(version.split(".")[:3])
+    dockerfile = (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
+    assert re.findall(r"^ARG HUS_IMAGE=(.*)$", dockerfile, re.MULTILINE) == [
+        f"ghcr.io/bryggers/hus:{hus}"
+    ]
+    assert re.findall(r"^ARG BUILD_VERSION=(.*)$", dockerfile, re.MULTILINE) == [version]
+    manifest = json.loads((REPO / "custom_components/hus/manifest.json").read_text())
+    assert manifest["version"] == hus
+    assert f'\nversion = "{hus}"\n' in (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    changelog = (REPO / "hus/CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.findall(r"^## (.*)$", changelog, re.MULTILINE)[0] == version
+
+
+def test_options_are_described() -> None:
+    """Test every option has a text in both languages, and a line in the documentation."""
+    schema = yaml.safe_load((REPO / "hus/config.yaml").read_text())["schema"]
+    documentation = (REPO / "hus/DOCS.md").read_text(encoding="utf-8")
+    for language in ("de", "en"):
+        path = REPO / "hus/translations" / f"{language}.yaml"
+        texts = yaml.safe_load(path.read_text(encoding="utf-8"))["configuration"]
+        assert list(texts) == list(schema)
+        assert all(text["name"] and text["description"] for text in texts.values())
+    for option in schema:
+        assert f"| `{option}` |" in documentation, option
+
+
+def test_hus_starts_without_any_setup(app: App) -> None:
+    """Test what Hus gets to know if nobody has changed an option."""
+    environment = app.start_hus()
+    expected = {
+        "DATABASE_URL": "postgres://hus:p%2Fw@127.0.0.1:5432/hus",
+        "HA_URL": "http://supervisor/core",
+        "HA_TOKEN": "token",
+        "HA_APP_SLUG": "abc_hus",
+        "HA_INGRESS": "an",
+        "HA_INGRESS_ANMELDUNG": "alle",
+        "HA_INGRESS_ROLLE": "alles",
+        # The Supervisor names the time zone of Home Assistant
+        "TZ": "Europe/Helsinki",
+    }
+    assert expected.items() <= environment.items()
+    absent = {"ORIGIN", "ADDRESS_HEADER", "HAUSHALT_NAME", "LOKALE_KONTEN", "VM_URL"}
+    assert not absent & environment.keys()
+
+
+def test_notifications_need_no_setup(app: App) -> None:
+    """Test the keys for Web Push are created once, and Hus gets them with a contact."""
+    keys = app.root / "data/secrets/vapid.json"
+    keys.unlink()
+    assert app.run(INIT_HUS) == 0, app.output
+    assert json.loads(keys.read_text()) == {"publicKey": "public", "privateKey": "private"}
+    environment = app.start_hus(origin="https://hus.example.net")
+    assert environment["VAPID_PUBLIC_KEY"] == "public"
+    assert environment["VAPID_PRIVATE_KEY"] == "private"
+    # Not the origin, Apple refuses names that only exist at home
+    assert environment["VAPID_SUBJECT"] == "https://github.com/bryggers/hus"
+
+    # New ones would cut off every phone, so that is only for keys that are of no use
+    for before, after in (('{"publicKey": "old", "privateKey": "old"}', "old"), ("{", "public")):
+        app.write("data/secrets/vapid.json", before)
+        assert app.run(INIT_HUS) == 0, app.output
+        assert app.start_hus()["VAPID_PUBLIC_KEY"] == after
+
+
+@pytest.mark.parametrize(
+    ("contact", "expected"),
+    [
+        ("anna@example.net", "mailto:anna@example.net"),
+        (" mailto:anna@example.net ", "mailto:anna@example.net"),
+        ("https://example.net/anna", "https://example.net/anna"),
+        # With anything else, every message would fail
+        ("Anna", "https://github.com/bryggers/hus"),
+        ("http://example.net", "https://github.com/bryggers/hus"),
+    ],
+)
+def test_contact_for_notifications(app: App, contact: str, expected: str) -> None:
+    """Test a contact the push services do not accept is ignored, with a word about it."""
+    assert app.start_hus(vapid_subject=contact)["VAPID_SUBJECT"] == expected
+    ignored = "example.net" not in expected
+    assert ("warning: Ignoring vapid_subject" in app.output) is ignored
+    assert "Anna" not in app.output
+
+
+@pytest.mark.parametrize(
+    ("origin", "expected", "header"),
+    [
+        ("https://hus.example.net", "https://hus.example.net", "x-forwarded-for"),
+        ("https://hus.example.net/jetzt?a=b", "https://hus.example.net", "x-forwarded-for"),
+        # No proxy in front, so nobody but the visitor could fill in this header
+        ("http://192.168.1.20:3200/", "http://192.168.1.20:3200", None),
+        ("https://ha.example.net/api/hassio_ingress/geheim/jetzt", None, None),
+        ("https://ha.example.net/app/abc_hus", None, None),
+        ("https://ha.example.net/5b9ec76c_hus/ingress", None, None),
+        ("ftp://hus.example.net", None, None),
+    ],
+)
+def test_public_address(app: App, origin: str, expected: str | None, header: str | None) -> None:
+    """Test the address of any page will do, and one from the sidebar does no harm."""
+    environment = app.start_hus(origin=origin)
+    assert environment.get("ORIGIN") == expected
+    assert environment.get("ADDRESS_HEADER") == header
+    assert ("warning: Ignoring origin" in app.output) is (expected is None)
+    # An address of the sidebar contains the key to a session
+    assert "geheim" not in app.output
+
+
+def test_curves_from_victoriametrics(app: App) -> None:
+    """Test Hus reads old values where the household keeps them, or does without."""
+    address = "http://anna:geheim@victoria.example.net:8428"
+    assert app.start_hus(victoriametrics_url=address)["VM_URL"] == address
+    assert "VM_URL" not in app.start_hus(victoriametrics_url="tcp://anna:geheim@example.net")
+    assert "warning: Ignoring victoriametrics_url" in app.output
+    assert "geheim" not in app.output
+
+
+def test_options_are_not_logged(app: App) -> None:
+    """Test bashio does not reach the level at which it writes down every option."""
+    app.start_hus(log_level="trace")
+    assert app.read("log_level").strip() == "debug"
+    app.start_hus(log_level="warning")
+    assert app.read("log_level").strip() == "warning"
+
+
+def test_supervisor_does_not_answer(app: App) -> None:
+    """Test Hus still knows it is an app, or it would offer to change its connection."""
+    (app.root / "answers/addons/self/info").unlink()
+    assert app.start_hus()["HA_APP_SLUG"] == "local_hus"
+
+
+def test_waiting_for_a_slow_database(app: App) -> None:
+    """Test recovering after a power failure may take minutes on a slow SD card."""
+    assert app.run(INIT_DATABASE) == 1
+    assert (app.read("attempts"), app.read("slept")) == ("1 600\n", "1\n1\n1\n")
+    assert "fatal: PostgreSQL 18 did not become ready within 10 minutes." in app.output
+
+
+def test_a_database_that_does_not_start(app: App) -> None:
+    """Test nobody waits for a PostgreSQL that has given up, and the next start is fresh."""
+    app.write("run/s6/basedir/bin/halt", "#!/bin/bash\n").chmod(0o755)
+    app.run(f"{S6}/s6-rc.d/postgres/finish", "1", "0")
+    assert app.run(INIT_DATABASE) == 1
+    assert not app.read("slept")
+    assert "fatal: PostgreSQL 18 does not start." in app.output
+
+    assert app.run(INIT_HUS) == 0, app.output
+    app.run(INIT_DATABASE)
+    assert app.read("slept")
+
+
+def test_integration_is_installed_and_updated(app: App) -> None:
+    """Test the integration is copied if it is missing or older, and never over a newer one."""
+    target = app.root / "config/custom_components/hus"
+    assert app.run(INSTALL) == 0
+    version = json.loads((target / "manifest.json").read_text())["version"]
+    for installed, expected in (("0.0.9", version), (version, version), ("99.0.0", "99.0.0")):
+        app.write(
+            "config/custom_components/hus/manifest.json",
+            json.dumps({"domain": "hus", "version": installed}),
+        )
+        assert app.run(INSTALL) == 0
+        assert json.loads((target / "manifest.json").read_text())["version"] == expected
+    assert [path.name for path in target.parent.iterdir()] == ["hus"]
+
+
+@pytest.mark.parametrize("manifest", [None, "", "{", '{"domain": "haus", "version": "0.0.1"}'])
+def test_an_unknown_folder_stays_as_it_is(app: App, manifest: str | None) -> None:
+    """Test nothing is deleted that this app has not put there."""
+    app.write("config/custom_components/hus/eigenes.py", "# by hand")
+    if manifest is not None:
+        app.write("config/custom_components/hus/manifest.json", manifest)
+    assert app.run(INIT_HUS) == 0, app.output
+    assert app.read("config/custom_components/hus/eigenes.py") == "# by hand"
+    assert app.read("config/custom_components/hus/manifest.json") == (manifest or "")
+    assert "warning: Cannot identify the integration" in app.output
+
+
+def test_hus_starts_without_the_integration(app: App) -> None:
+    """Test a full disk or a broken folder costs the integration, not the whole app."""
+    app.write("bin/cp", "#!/bin/bash\nexit 1\n").chmod(0o755)
+    assert app.run(INIT_HUS) == 0, app.output
+    assert "warning: Could not install the integration" in app.output
+    assert not list((app.root / "config/custom_components").iterdir())
+
+
+def test_discovery_is_announced(app: App) -> None:
+    """Test the Supervisor learns where Hus is, and gets a second chance to listen."""
+    app.write("data/secrets/discovery_api_key", "hus_key\n")
+    assert app.run(DISCOVERY) == 0
+    attempts = [line for line in app.read("curl").splitlines() if line.endswith("/discovery")]
+    assert len(attempts) == 3
+    assert "warning: Failed to publish Supervisor discovery" in app.output
+    assert "hus_key" not in app.output
+    payload = re.search(r"-d (\{.*\}) ", attempts[0])
+    assert payload is not None
+    assert json.loads(payload[1]) == {
+        "service": "hus",
+        "config": {"host": "abc-hus", "port": 3000, "api_key": "hus_key", "slug": "abc_hus"},
+    }
+
+    app.write("answers/discovery", '{"data": {"uuid": "1234"}}')
+    assert app.run(DISCOVERY) == 0
+    assert "info: Published Supervisor discovery" in app.output

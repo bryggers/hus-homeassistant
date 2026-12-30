@@ -17,11 +17,64 @@ export TZ="${TZ:-Europe/Berlin}"
 DATABASE_URL="$(hus_database_url)"
 export DATABASE_URL
 
+# Load persistent VAPID keys for Web Push.
+VAPID_PUBLIC_KEY="$(jq -r '.publicKey' /data/secrets/vapid.json)"
+VAPID_PRIVATE_KEY="$(jq -r '.privateKey' /data/secrets/vapid.json)"
+export VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
+
 # Public address for direct access. Without it, Hus is only there through Ingress,
 # and takes its address from the forwarded headers.
 if bashio::config.has_value 'origin'; then
-    ORIGIN="$(bashio::config 'origin')"
-    export ORIGIN
+    # Only scheme, host, and port count. People copy the address of a page, and that
+    # one has a path. An Ingress URL can contain a session token. Never print the input.
+    if ORIGIN="$(bashio::config 'origin' | node -e '
+        const raw = require("node:fs").readFileSync(0, "utf8").trim();
+        // The sidebar belongs to Home Assistant, Hus does not answer there.
+        const sidebar = /^\/(api\/hassio_ingress|hassio\/ingress|app|ingress|([0-9a-f]{8}|local)_[a-z0-9_-]+)(\/|$)/i;
+        try {
+            const url = new URL(raw);
+            if (!/^https?:$/.test(url.protocol) || url.port === "0" || sidebar.test(url.pathname)) process.exit(1);
+            process.stdout.write(url.origin);
+        } catch {
+            process.exit(1);
+        }
+    ')"; then
+        export ORIGIN
+        # An https address means that a proxy sits in front. It names the device in this
+        # header. Without it, everyone shares one counter for wrong passwords, and a
+        # stranger who guesses would lock out the whole household.
+        if [[ "${ORIGIN}" == https://* ]]; then
+            export ADDRESS_HEADER=x-forwarded-for
+        fi
+    else
+        # The sidebar works without it, no reason to keep Hus from starting.
+        unset ORIGIN
+        bashio::log.warning "Ignoring origin. Enter an address that starts with http:// or https://. The address of the sidebar does not work here."
+    fi
+fi
+
+# Contact for the push services. Not the origin: Apple refuses every message when that
+# name only exists at home (nas.local, home.lan), and it does not need to know where
+# Hus runs.
+export VAPID_SUBJECT="https://github.com/bryggers/hus"
+if bashio::config.has_value 'vapid_subject'; then
+    # With anything else than a mailto: or https:// contact, every message fails.
+    # A plain email address only lacks the scheme. Never print the input.
+    if contact="$(bashio::config 'vapid_subject' | node -e '
+        let contact = require("node:fs").readFileSync(0, "utf8").trim();
+        if (/^[^\s@:\/]+@[^\s@:\/]+$/.test(contact)) contact = "mailto:" + contact;
+        try {
+            if (!["mailto:", "https:"].includes(new URL(contact).protocol)) process.exit(1);
+            process.stdout.write(contact);
+        } catch {
+            process.exit(1);
+        }
+    ')"; then
+        VAPID_SUBJECT="${contact}"
+    else
+        # Only a contact for the push services, no reason to keep Hus from starting.
+        bashio::log.warning "Ignoring vapid_subject. Enter an email address, or an address that starts with mailto: or https://."
+    fi
 fi
 
 # Home Assistant Ingress support.
@@ -52,9 +105,26 @@ if [[ -n "${SUPERVISOR_TOKEN:-}" ]]; then
 fi
 
 # The page of this app in the frontend. Also tells Hus that the Supervisor
-# provides the connection.
+# provides the connection, so a Supervisor that is slow to start must not cost it:
+# The hostname is the slug with hyphens.
 HA_APP_SLUG="$(hus_self_info slug)"
+if [[ -z "${HA_APP_SLUG}" && -n "${SUPERVISOR_TOKEN:-}" ]]; then
+    HA_APP_SLUG="$(hostname | tr - _)"
+fi
 export HA_APP_SLUG
+
+# Power curves and earlier runs of a machine from VictoriaMetrics (optional). With
+# anything else than an http address, Hus would not start. Never print the input, it
+# can contain a password.
+if bashio::config.has_value 'victoriametrics_url'; then
+    VM_URL="$(bashio::config 'victoriametrics_url')"
+    if [[ "${VM_URL}" =~ ^https?://[^[:space:]]+$ ]]; then
+        export VM_URL
+    else
+        unset VM_URL
+        bashio::log.warning "Ignoring victoriametrics_url. Enter an address that starts with http:// or https://."
+    fi
+fi
 
 bashio::log.info "Starting Hus server on port ${PORT}..."
 cd /app

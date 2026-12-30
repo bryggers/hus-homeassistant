@@ -4,7 +4,14 @@
 
 <h1 align="center">Hus for Home Assistant</h1>
 
-[Hus](https://github.com/bryggers/hus) is a self-hosted app that shows a house as a floor plan and controls it through Home Assistant. Home Assistant knows all the devices itself, so this integration only brings back what Hus alone knows:
+[Hus](https://github.com/bryggers/hus) is a self-hosted app that shows a house as a floor plan and controls it through Home Assistant. This repository brings it to Home Assistant in two parts that work together or on their own:
+
+| | What it does | Needs |
+|---|---|---|
+| **App** | Runs Hus with its own database inside Home Assistant, with a page in the sidebar | Home Assistant OS or Supervised |
+| **Integration** | Tells Home Assistant what Hus alone knows, for automations and Assist | Hus, as the app or on any other server |
+
+Home Assistant knows all the devices itself, so the integration only brings back
 
 - whether everything really is closed. Tilted windows count, doors inside the house do not, and a window that does not report is not taken for a closed one.
 - whether a routine such as "going to bed" has worked, or what is stuck.
@@ -14,15 +21,13 @@
 
 ## The app
 
-The app build needs access to `ghcr.io/bryggers/hus:0.2.0`. While the Hus repository is private, its workflow does not publish this image. You can still use the integration with a [locally built Hus server](https://github.com/bryggers/hus#installieren).
-
 [![Add Hus to Home Assistant](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5b9ec76c_hus&repository_url=https%3A%2F%2Fgithub.com%2Fbryggers%2Fhus-homeassistant)
 
-Without the button: under **Settings > Apps > App store**, open the menu (⋮), select **Repositories**, and add `https://github.com/bryggers/hus-homeassistant`. Then install and start **Hus**.
+Without the button: under **Settings > Apps > App store**, open the menu (⋮), select **Repositories**, and add `https://github.com/bryggers/hus-homeassistant`. Then install **Hus**, turn on **Show in sidebar**, and start it.
 
 Hus reaches the home through the Supervisor, so there is nothing to connect, and everyone is signed in with their Home Assistant account. The app also installs the integration. Restart Home Assistant once, and it is listed as discovered under **Settings > Devices & services**.
 
-Unlocking doors with Face ID needs direct access over HTTPS. That, the options, and backups are described in the [documentation of the app](hus/DOCS.md).
+Unlocking doors with Face ID and notifications need direct access over HTTPS. That, the options, and backups are described in the [documentation of the app](hus/DOCS.md).
 
 ## The integration
 
@@ -40,7 +45,7 @@ Changes in Hus arrive in Home Assistant right away through a live connection. If
 ### Requirements
 
 - Home Assistant 2026.12 or newer
-- Hus 0.2 or newer. If you run it as an app, skip the rest and only confirm the discovered integration.
+- Hus 0.12 or newer. If you run it as an app, skip the rest and only confirm the discovered integration.
 - An API key for it, created in Hus under **Einstellungen › Technik › Schlüssel für Programme** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
 
 <!-- ha-marketplace:exclude-start -->
@@ -91,7 +96,7 @@ Everything belongs to one device per Hus server.
 | Entity | |
 |---|---|
 | Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. |
-| Binary sensor **Locks** | On while something is not locked, with `unlocked` and `not_reporting`. Only there if Hus has a lock. |
+| Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
 | A sensor for every routine | `idle`, `running`, `stuck`, or `done` |
@@ -111,7 +116,7 @@ The sensor of a routine says in its attributes what is `stuck`, how many points 
 | Activity | `unlocked`, `locked`, `opened`, `closed`, `stopped`, `switched_on`, `switched_off`, `routine_started`, `passkey` |
 | Routine | `started`, `stuck`, `finished` |
 
-Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. `switched_on` and `switched_off` are about cameras and the guest mode, `passkey` means that Face ID was set up, removed, or reset.
+Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. For doors and gates, the event waits until the device reports it. `stopped` means a gate. `switched_on` and `switched_off` are about cameras and the guest mode, `passkey` means that Face ID was set up, removed, or reset.
 
 All details are attributes of the event entity, with the German names of the Hus API: `text`, `wer` (who), `geraet` (device), and `am` (when), or for a routine `name`, `haengt` (what is stuck), `wer`, and `gestartet_am`. If Hus is told to keep names to itself (**Einstellungen › Technik**), `wer` is empty.
 
@@ -128,7 +133,7 @@ The same data is fired on the event bus as `hus_event`, with `event_type` set to
 
 With more than one Hus server, also set `entry_id`. If a name is ambiguous, the action fails and lists all matches with their IDs.
 
-The responses contain the fields of the [Hus API](https://github.com/bryggers/hus/blob/main/docs/api.md), which are in German. `hus.run_routine` returns the routine as `ablauf`, whose `stand` is `laeuft` (running), `haengt` (stuck), or `fertig` (done). `hus.set_covers` returns `ausgelassen` (left out, each with a `grund`: `tuer_offen` for an open door, `stumm` for a cover that does not report) and `hinweis` (a sentence about that, or nothing).
+The responses contain the fields of the [Hus API](https://github.com/bryggers/hus/blob/main/docs/api.md), which are in German. `hus.run_routine` returns the routine as `ablauf`, whose `stand` is `laeuft` (running), `haengt` (stuck), or `fertig` (done). `hus.set_covers` returns `ausgelassen` (left out, each with a `grund`: `tuer_offen` for an open door, `tuer_stumm` for a door that does not report, `stumm` for a cover that does not report) and `hinweis` (a sentence about that, or nothing).
 
 ### Assist
 
@@ -203,7 +208,8 @@ actions:
 
 ### Troubleshooting
 
-- **"There is no Hus at this address"**: Something else answers there, such as a login page in front of Hus, or Hus is older than 0.2.
+- **"There is no Hus at this address"**: Something else answers there, such as a login page in front of Hus.
+- **"This address redirects"**: Often from http to https. The integration does not follow, because the key would get lost on the way.
 - **"Hus did not reach Home Assistant at this address"**: The address has to work from the Hus server, not from your browser. If Hus runs in a container, `localhost` and names ending in `.local` do not work there.
 - **"Hus is not connected to Home Assistant"**: Open **Configure**. If the connection is broken, it is offered again. If Hus says that it already has access, somebody has entered that in Hus. Disconnect it there first.
 - **"The API key of Hus may only read"**: Create a key for **schalten und lesen** (switch and read) in Hus, and enter it under **Reconfigure**.
@@ -222,7 +228,7 @@ For a bug report, download the diagnostics from the menu of the integration. The
 
 ### Removal
 
-Delete the entry under **Settings > Devices & services > Hus**. This also deletes the user "Hus" and tells the server to forget Home Assistant, if the integration has connected them. Then remove **Hus** in the Marketplace, or delete the folder `custom_components/hus`, and restart Home Assistant.
+Delete the entry under **Settings > Devices & services > Hus**. This also deletes the user "Hus" and tells the server to forget Home Assistant, if the integration has connected them. If Hus cannot be reached at that moment, disconnect Home Assistant there by hand. Then remove **Hus** in the Marketplace, or delete the folder `custom_components/hus`, and restart Home Assistant.
 
 ## Development
 
@@ -235,11 +241,11 @@ pytest -n auto --cov
 
 ## Deutsch
 
-Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Home Assistant schaltet. Die Geräte kennt Home Assistant selbst. Diese Integration bringt deshalb nur hinein, was allein Hus weiß: ob wirklich alles zu ist, ob ein Ablauf wie „Ins Bett gehen“ geklappt hat und wer über Hus etwas geöffnet hat. Die Oberfläche ist komplett deutsch.
+Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Home Assistant schaltet. Hier liegen die App für Home Assistant und die Integration, beide mit deutscher Oberfläche. Die Geräte kennt Home Assistant selbst. Die Integration bringt deshalb nur hinein, was allein Hus weiß: ob wirklich alles zu ist, ob ein Ablauf wie „Ins Bett gehen“ geklappt hat und wer über Hus etwas geöffnet hat.
 
-Die App braucht das Docker-Image von Hus 0.2.0. Solange das Hus-Repo privat ist, veröffentlicht der Workflow dieses Image nicht. Die Integration funktioniert auch mit einem [selbst gebauten Hus-Server](https://github.com/bryggers/hus#installieren).
+**Als App:** Läuft Home Assistant OS, installierst du Hus über den Knopf oben direkt dort, mit eigener Datenbank und einer Seite in der Seitenleiste. Schalte dort **In Seitenleiste anzeigen** ein und starte die App. Räume und Geräte sind sofort da. Danach Home Assistant einmal neu starten und die entdeckte Integration bestätigen. Aufschließen mit Face ID und Mitteilungen brauchen eine eigene Adresse mit HTTPS, siehe [Anleitung der App](hus/DOCS.md#direct-access).
 
-**Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen. Läuft Hus als App in Home Assistant, wird es von selbst gefunden.
+**Mit eigenem Server:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen.
 
 **Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
 

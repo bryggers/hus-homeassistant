@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.2.0
+## 0.12.0
 
-First release of Hus as a Home Assistant app.
+First published version of Hus as a Home Assistant app.
 
 - Runs Hus together with its own PostgreSQL 18 database, with a page in the sidebar and automatic sign-in.
 - Knows and controls the home through the Supervisor. There is nothing to connect.
 - Installs the Hus integration, and Home Assistant discovers the app.
 - Takes consistent backups while running, and restores them on the next start.
-- Optional direct access on port 3000 for Face ID and the home screen app.
+- Optional direct access on port 3000 for Face ID, notifications, and the home screen app.

@@ -11,6 +11,7 @@ PGDATA="/data/postgres"
 BACKUP_DIR="/data/backup"
 DUMP_FILE="${BACKUP_DIR}/hus.dump"
 
+rm -f /run/postgres-exited
 mkdir -p "${SECRETS_DIR}" "${BACKUP_DIR}" /run/postgresql
 chown root:hus "${SECRETS_DIR}"
 chmod 0750 "${SECRETS_DIR}"
@@ -29,6 +30,21 @@ if [[ ! -s "${SECRETS_DIR}/db_password" ]]; then
     chown root:hus "${tmp_pw}"
     chmod 0640 "${tmp_pw}"
     mv -f "${tmp_pw}" "${SECRETS_DIR}/db_password"
+fi
+
+# Generate persistent VAPID keys for Web Push on first start. Keys that got damaged
+# are of no use to any phone either.
+if ! jq -e '.publicKey and .privateKey' "${SECRETS_DIR}/vapid.json" > /dev/null 2>&1; then
+    bashio::log.info "Generating VAPID keys for Web Push in ${SECRETS_DIR}/vapid.json..."
+    tmp_vapid="${SECRETS_DIR}/vapid.json.tmp.$$"
+    (
+        umask 077
+        cd /app
+        node -e 'process.stdout.write(JSON.stringify(require("web-push").generateVAPIDKeys()))' > "${tmp_vapid}"
+    )
+    chown root:hus "${tmp_vapid}"
+    chmod 0640 "${tmp_vapid}"
+    mv -f "${tmp_vapid}" "${SECRETS_DIR}/vapid.json"
 fi
 
 # A dump next to the database means that Home Assistant restored a backup: set the
@@ -90,7 +106,8 @@ fi
 
 # Optionally install or update the bundled Home Assistant custom integration.
 if bashio::config.true 'install_integration'; then
-    /usr/local/bin/hus-install-integration
+    /usr/local/bin/hus-install-integration ||
+        bashio::log.warning "Could not install the integration. Hus starts without it."
 else
     bashio::log.debug "Automatic custom integration installation is disabled."
 fi

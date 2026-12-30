@@ -6,6 +6,10 @@ hus_set_log_level() {
     if bashio::config.has_value 'log_level'; then
         level="$(bashio::config 'log_level')"
     fi
+    # With trace, bashio itself logs every option it reads, including passwords and keys.
+    if [[ "${level}" == "trace" ]]; then
+        level="debug"
+    fi
     bashio::log.level "${level}"
 }
 
@@ -16,7 +20,7 @@ hus_self_info() {
     curl --fail --silent --max-time 10 \
         -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
         "${SUPERVISOR_API:-http://supervisor}/addons/self/info" 2>/dev/null \
-        | jq -r --arg field "$1" '.data[$field] // empty' || true
+        | jq -r --arg field "$1" '.data[$field] | strings | select(length > 0)' 2>/dev/null || true
 }
 
 # Does the dump come with a backup that has just been restored? Home Assistant

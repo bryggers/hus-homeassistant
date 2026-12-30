@@ -15,7 +15,7 @@ profile hus flags=(attach_disconnected, mediate_deleted) {
   # Process signaling within the container
   signal (send, receive) set=(alrm, chld, cont, hup, int, kill, pipe, quit, term, usr1, usr2),
 
-  # Networking (local Postgres, Hus HTTP, Supervisor API, OIDC)
+  # Networking (local Postgres, Hus HTTP, Supervisor API, OIDC, Web Push, VictoriaMetrics)
   network inet stream,
   network inet6 stream,
   network inet dgram,
