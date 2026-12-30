@@ -66,6 +66,7 @@ class App:
     def __init__(self, root: Path) -> None:
         """Copy the files and set up everything around them."""
         self.root = root
+        self.supervisor = {"SUPERVISOR_TOKEN": "token", "TZ": "Europe/Helsinki"}
         shutil.copytree(ROOTFS, root, dirs_exist_ok=True)
         for script in [path for path in root.rglob("*") if path.is_file()]:
             text = script.read_text(encoding="utf-8").replace(
@@ -124,8 +125,7 @@ class App:
             env={
                 "PATH": f"{self.root}/bin:{os.environ['PATH']}",
                 "ROOT": str(self.root),
-                "SUPERVISOR_TOKEN": "token",
-                "TZ": "Europe/Helsinki",
+                **self.supervisor,
             },
             capture_output=True,
             timeout=60,
@@ -197,6 +197,13 @@ def test_hus_starts_without_any_setup(app: App) -> None:
     assert expected.items() <= environment.items()
     absent = {"ORIGIN", "ADDRESS_HEADER", "HAUSHALT_NAME", "LOKALE_KONTEN", "VM_URL"}
     assert not absent & environment.keys()
+
+
+def test_no_time_zone_is_made_up(app: App) -> None:
+    """Test Hus asks Home Assistant for the time zone if the Supervisor does not name it."""
+    del app.supervisor["TZ"]
+    assert "TZ" not in app.start_hus()
+    assert "TZ=" not in (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
 
 
 def test_notifications_need_no_setup(app: App) -> None:

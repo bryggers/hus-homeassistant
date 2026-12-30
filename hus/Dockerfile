@@ -10,8 +10,9 @@ FROM ${BUILD_FROM}
 ARG BUILD_ARCH=amd64
 ARG BUILD_VERSION=0.12.0
 
-ENV NODE_ENV=production \
-    TZ=Europe/Berlin
+# No TZ: The Supervisor sets the time zone of Home Assistant, and without it Hus asks
+# Home Assistant.
+ENV NODE_ENV=production
 
 # icu-data-full: Without it, Node only knows English and writes every date the
 # American way.

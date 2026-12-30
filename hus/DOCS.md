@@ -25,11 +25,13 @@ A script in Home Assistant can stop halfway without anyone noticing. As a routin
 
 Create one under **Einstellungen > Abläufe**: choose the script or scene, and add what should be true afterwards.
 
+If the script has to do with a lock, a gate, or an alarm panel, the routine asks for Face ID, and automations cannot start it. If it only locks up, turn off **Nur mit Face ID** (only with Face ID) there.
+
 ## Locks and garage doors
 
 Hus closes and locks with a tap. To unlock a door or open the garage, it asks for Face ID, Touch ID, or another passkey, and the same goes for scenes and groups that contain a lock, a gate, or an alarm panel. Browsers only offer passkeys over HTTPS, and apps such as the one for Home Assistant often do not offer them at all. In that case, open Hus directly, see below.
 
-Hus does not know what a script or a switch does. If one of them opens a door, turn on **Nur mit Face ID** (only with Face ID) for it: open **Einstellungen** and pick its room.
+Hus does not know what a script or a switch does, at most the name gives it away. If one of them opens a door, make sure that **Nur mit Face ID** (only with Face ID) is on for it: open **Einstellungen** and pick its room.
 
 If you do not want Hus to open anything, turn it off under **Einstellungen > Technik**.
 
@@ -74,7 +76,7 @@ Home Assistant hides options without a value until you turn on **Show unused opt
 | `ha_ingress_role` | `everything` | What new people may do. `child`: lights, covers, and scenes |
 | `origin` | | Public address for direct access, for example `https://hus.example.com` |
 | `vapid_subject` | | Contact for Apple, Google, and Mozilla, who deliver the notifications: an email address or an https address. Without it, they get `https://github.com/bryggers/hus` |
-| `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
+| `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. If it asks for a password: `http://name:password@192.168.1.20:8428`. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
 | `install_integration` | `true` | Copies the integration to `/config/custom_components/hus` if it is missing or older |
 | `log_level` | `info` | |
 

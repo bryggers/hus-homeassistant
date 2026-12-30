@@ -12,7 +12,6 @@ export PORT=3000
 export BODY_SIZE_LIMIT=2M
 export PROTOCOL_HEADER=x-forwarded-proto
 export HOST_HEADER=x-forwarded-host
-export TZ="${TZ:-Europe/Berlin}"
 
 DATABASE_URL="$(hus_database_url)"
 export DATABASE_URL
