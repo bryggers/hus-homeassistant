@@ -539,6 +539,48 @@ async def test_retry_button(
 
 
 @pytest.mark.parametrize(
+    ("answer", "expected", "tried", "still_stuck"),
+    [
+        (
+            {"status": 403, "json": {"fehler": "Das geht nur in Hus selbst, mit Face ID."}},
+            "Das geht nur in Hus selbst, mit Face ID.",
+            [{}],
+            ["Ins Bett gehen"],
+        ),
+        ({"status": 502, "json": {"fehler": "Abgelehnt."}}, "Abgelehnt.", [{}], ["Ins Bett gehen"]),
+        # No need to wait for Hus once more
+        ({"exc": TimeoutError()}, "Hus does not answer", [], ["Ins Bett gehen", "Aus dem Haus"]),
+    ],
+)
+async def test_retry_button_goes_on_after_a_refusal(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    answer: dict[str, Any],
+    expected: str,
+    tried: list[Any],
+    still_stuck: list[str],
+) -> None:
+    """Test a routine that needs Face ID keeps no other one from being tried again."""
+    leaving = {**LEAVING, "stand": "haengt"}
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, ablaeufe=routines(BEDTIME_STUCK, leaving)
+    )
+    aioclient_mock.clear_requests()
+    mock_standard_endpoints(aioclient_mock, ablaeufe=routines(BEDTIME_STUCK, LEAVING))
+    aioclient_mock.post(f"{API}/ablaeufe/gute-nacht/nachholen", **answer)
+    aioclient_mock.post(
+        f"{API}/ablaeufe/aus-dem-haus/nachholen",
+        json={"versucht": ["Garagentor"], "ablauf": LEAVING},
+    )
+    with pytest.raises(HomeAssistantError, match=expected):
+        await press(hass, RETRY)
+    assert requests(aioclient_mock, "POST", "/ablaeufe/aus-dem-haus/nachholen") == tried
+    # What has worked shows right away, although the action has failed
+    assert get_state(hass, STUCK).attributes["routines"] == still_stuck
+
+
+@pytest.mark.parametrize(
     "payloads",
     [
         {"haus": HOUSE_DISCONNECTED},

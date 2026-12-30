@@ -1,6 +1,5 @@
 """Button platform for the Hus integration."""
 
-from contextlib import suppress
 from functools import partial
 
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
@@ -8,7 +7,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import HusConflictError
+from .api import HusApiError, HusConflictError
 from .coordinator import HusConfigEntry, HusCoordinator, HusPart
 from .entity import HusEntity, HusRoutineEntity, async_keep_entities, routine_key
 from .errors import translated_errors
@@ -78,9 +77,20 @@ class HusRetryButton(HusEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Try again what is stuck, in all routines."""
+        refusal: HusApiError | None = None
         with translated_errors(self.coordinator):
             for routine in self.coordinator.data.stuck_routines:
-                # Hus refuses if the routine has worked after all in the meantime
-                with suppress(HusConflictError):
+                try:
                     await self.coordinator.client.async_retry_routine(routine.id)
-        await self.coordinator.async_refresh_parts(HusPart.ROUTINES)
+                except HusConflictError:
+                    # The routine has worked after all in the meantime
+                    continue
+                except HusApiError as err:
+                    if err.status is None:
+                        # Hus is gone, and would not answer for the others either
+                        raise
+                    # One that needs Face ID must not stop the others, but has to be told
+                    refusal = refusal or err
+            await self.coordinator.async_refresh_parts(HusPart.ROUTINES)
+            if refusal is not None:
+                raise refusal
