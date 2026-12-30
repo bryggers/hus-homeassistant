@@ -92,7 +92,7 @@ If you changed something in `/config/custom_components/hus`, back it up and turn
 
 The app is part of every Home Assistant backup. Before each one, it writes a consistent copy of its database, and after a restore it loads that copy on the next start. The database it replaces is kept until the app has started once more. If a backup breaks off halfway, the copy stays behind, but the app notices that it is outdated and leaves the database alone.
 
-If you get a Docker server later, a Home Assistant backup is enough to [move Hus there](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German). There is no way back into the app.
+If you get a Docker server later, a Home Assistant backup is enough to [move Hus there](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German). From there into the app, only rooms, names, and routines go along, as a file under **Einstellungen > Technik**.
 
 ## Troubleshooting
 
