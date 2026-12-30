@@ -157,7 +157,7 @@ BEDTIME_STUCK = routine(
     "Ins Bett gehen",
     "haengt",
     titel="Gute Nacht",
-    neben="Garage zu, unten aus",
+    neben="Tor zu, Licht aus",
     punkte=[CHECK_GATE_STUCK, CHECK_LIGHTS_OK, CHECK_HALLWAY_WAITING],
     zuletzt=LAST_RUN,
 )

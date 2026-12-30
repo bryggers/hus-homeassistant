@@ -206,7 +206,7 @@ def test_home_assistant_the_app_needs() -> None:
 
 
 def test_image_of_the_app() -> None:
-    """Test the image waits as long as its scripts do, and brings the license along."""
+    """Test the image waits as long as its scripts do, and brings all licenses along."""
     dockerfile = (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
     grace = re.search(r"--start-period=(\d+)m ", dockerfile)
     waiting = re.search(r"\$\(seq 1 (\d+)\)", (ROOTFS / INIT_DATABASE).read_text(encoding="utf-8"))
@@ -214,6 +214,7 @@ def test_image_of_the_app() -> None:
     assert waiting is not None
     assert int(grace[1]) * 60 >= int(waiting[1])
     assert "\nCOPY LICENSE /usr/share/hus/LICENSE\n" in dockerfile
+    assert "\nCOPY --from=hus --chown=hus:hus /app/lizenzen ./lizenzen\n" in dockerfile
 
 
 def test_options_are_described() -> None:
