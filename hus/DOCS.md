@@ -7,6 +7,7 @@ Hus shows your home as a floor plan. A room glows while its lights are on, whate
 1. Install the app, turn on **Show in sidebar**, and start it.
 2. Open **Hus** in the sidebar. You are signed in with your Home Assistant account, and Hus already knows your rooms and devices. Whoever opens it first gets the first account.
 3. If something is missing, assign the device to an area in Home Assistant, and the area to a floor. Hus notices this by itself.
+4. On the first page, **Erste Schritte** lists what else there is to do. Go through the doors before you rely on Hus saying that everything is closed: search for **Türen durchgehen** in **Einstellungen**. [What counts as closed](https://github.com/bryggers/hus/blob/main/docs/installation.md#damit-alles-zu-stimmt) (in German) also explains why a contact with an empty battery can go unnoticed.
 
 Names, hidden devices, and which door belongs to which cover are set room by room: open **Einstellungen** and pick the room.
 
@@ -43,7 +44,7 @@ Without an open port, Hus is only reachable through Home Assistant. You need dir
 
 - unlocking and opening with Face ID,
 - the app on the home screen of an iPhone or iPad,
-- a notification when the dishwasher, the washing machine, or the dryer is done,
+- notifications, for example when the washing machine is done,
 - invitation links for people without a Home Assistant account.
 
 1. Under **Configuration > Network**, turn on **Show disabled ports** and assign a host port to `3000/tcp`.
@@ -58,6 +59,8 @@ A passkey belongs to the address at which you created it. The page in the sideba
 Hus controls your home. Do not make it available on the open internet, a VPN is enough.
 
 ### Notifications
+
+Hus sends one when the dishwasher, the washing machine, or the dryer is done, and when a door or window opens while nobody is at home. You add a machine under **Einstellungen > Konto > Maschine hinzufügen**. Hus goes by a plug that measures its power, or by what the machine itself tells Home Assistant. For doors and windows, Home Assistant has to know where the persons are.
 
 Everyone turns them on for each of their devices, at the public address under **Einstellungen > Konto**. An iPhone or iPad only offers that in the app on the home screen. The keys for it are created on the first start, there is nothing to set up.
 
