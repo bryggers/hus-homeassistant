@@ -8,4 +8,4 @@ First published version of Hus as a Home Assistant app.
 - Knows and controls the home through the Supervisor. There is nothing to connect.
 - Installs the Hus integration, and Home Assistant discovers the app.
 - Takes consistent backups while running, and restores them on the next start.
-- Optional direct access on port 3000 for Face ID, notifications, and the home screen app.
+- Optional direct access on port 3000 for passkeys (Face ID, fingerprint), notifications, and the home screen app.

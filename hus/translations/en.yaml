@@ -45,4 +45,4 @@ configuration:
     name: Log level
     description: How much the app writes to its log.
 network:
-  3000/tcp: Direct access, for Face ID, notifications, and the home screen app. All of them need HTTPS.
+  3000/tcp: Direct access, for passkeys (Face ID, fingerprint), notifications, and the home screen app. All of them need HTTPS.

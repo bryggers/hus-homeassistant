@@ -45,4 +45,4 @@ configuration:
     name: Protokollstufe
     description: Wie viel die App ins Protokoll schreibt.
 network:
-  3000/tcp: Direkter Zugriff, für Face ID, Mitteilungen und die App auf dem Home-Bildschirm. Alles drei braucht HTTPS.
+  3000/tcp: Direkter Zugriff, für Passkeys (Face ID, Fingerabdruck), Mitteilungen und die App auf dem Home-Bildschirm. Alles drei braucht HTTPS.

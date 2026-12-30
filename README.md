@@ -27,7 +27,7 @@ Without the button: under **Settings > Apps > App store**, open the menu (⋮), 
 
 Hus reaches the home through the Supervisor, so there is nothing to connect, and everyone is signed in with their Home Assistant account. The app also installs the integration. Restart Home Assistant once, and it is listed as discovered under **Settings > Devices & services**.
 
-Unlocking doors with Face ID and notifications need direct access over HTTPS. That, the options, and backups are described in the [documentation of the app](hus/DOCS.md).
+Unlocking doors with Face ID, a fingerprint, or another passkey needs direct access over HTTPS, and so do notifications. That, the options, and backups are described in the [documentation of the app](hus/DOCS.md).
 
 ## The integration
 
