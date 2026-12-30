@@ -252,7 +252,7 @@ Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Ho
 
 **Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
 
-**Benutzen:** „Etwas offen“ ist nur dann aus, wenn sich alle Türen und Fenster melden und zu sind. Jeder Ablauf hat einen Sensor (ruht, läuft, hängt, fertig) und einen Knopf. Für Automationen gibt es Ereignisse und Aktionen: „Ablauf starten“ kann auf das Ergebnis warten, und „Rollläden fahren“ lässt sie vor offenen Türen oben. Dem Sprachassistenten kannst du zum Beispiel sagen:
+**Benutzen:** „Etwas offen“ ist nur dann aus, wenn sich alle Türen und Fenster melden und zu sind. Jeder Ablauf hat einen Sensor (ruht, läuft, hängt, fertig) und einen Knopf, außer er fragt nach Face ID. Für Automationen gibt es Ereignisse und Aktionen: „Ablauf starten“ kann auf das Ergebnis warten, und „Rollläden fahren“ lässt sie vor offenen Türen oben. Dem Sprachassistenten kannst du zum Beispiel sagen:
 
 - „Ist alles zu?“
 - „Ist noch etwas offen?“
