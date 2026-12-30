@@ -109,11 +109,12 @@ def async_keep_entities(
     entry: HusConfigEntry,
     platform: Platform,
     async_add_entities: AddConfigEntryEntitiesCallback,
-    get_wanted: Callable[[], dict[str, Callable[[], HusEntity]]],
+    get_wanted: Callable[[], dict[str, Callable[[], HusEntity] | None]],
 ) -> None:
     """Add and remove the entities of a platform, now and whenever Hus has changed.
 
-    The wanted entities are listed by the key their unique ID ends with. Hus does not
+    The wanted entities are listed by the key their unique ID ends with, with None for
+    those that may stay but are not added, because nobody knows yet. Hus does not
     know whether there are locks while it is not connected to Home Assistant, for example
     because both have just started. Nothing is removed then, or people would lose the
     names and areas they have given to the entities.
@@ -132,7 +133,7 @@ def async_keep_entities(
                     # The entity itself goes along with it
                     registry.async_remove(entity.entity_id)
             added.intersection_update(wanted)
-        if new := {key: create for key, create in wanted.items() if key not in added}:
+        if new := {key: create for key, create in wanted.items() if create and key not in added}:
             async_add_entities([create() for create in new.values()])
             added.update(new)
 

@@ -23,7 +23,7 @@ async def async_setup_entry(
     entry: HusConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up Hus button entities, one of them for every routine."""
+    """Set up Hus button entities, one of them for every routine a key can start."""
     coordinator = entry.runtime_data
     async_keep_entities(
         hass,
@@ -33,10 +33,11 @@ async def async_setup_entry(
         lambda: {
             RETRY_DESCRIPTION.key: partial(HusRetryButton, coordinator, RETRY_DESCRIPTION),
             **{
-                routine_key(START_DESCRIPTION, routine): partial(
-                    HusStartRoutineButton, coordinator, START_DESCRIPTION, routine
-                )
+                routine_key(START_DESCRIPTION, routine): None
+                if routine.nur_in_hus is None
+                else partial(HusStartRoutineButton, coordinator, START_DESCRIPTION, routine)
                 for routine in coordinator.data.routines
+                if not routine.nur_in_hus
             },
         },
     )

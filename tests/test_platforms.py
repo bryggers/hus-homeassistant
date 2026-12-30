@@ -370,6 +370,40 @@ async def test_routines_that_are_missing_while_hus_is_not_connected(
     assert get_state(hass, START_BEDTIME).state == STATE_UNKNOWN
 
 
+async def test_no_button_for_a_routine_that_asks_for_face_id(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test there is nothing to press that Hus refuses anyway."""
+
+    def answer(only_in_hus: bool | None) -> dict[str, Any]:
+        return routines(BEDTIME_DONE, {**LEAVING, "nur_in_hus": only_in_hus})
+
+    # While Hus is starting, it does not know yet what the script has to do with
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, haus=HOUSE_DISCONNECTED, ablaeufe=answer(None)
+    )
+    button = "button.hus_start_aus_dem_haus"
+    assert entity_registry.async_get(button) is None
+    for only_in_hus, exists in ((True, False), (False, True), (None, True), (True, False)):
+        await refresh(hass, aioclient_mock, mock_config_entry, ablaeufe=answer(only_in_hus))
+        assert (entity_registry.async_get(button) is not None) is exists
+        assert (hass.states.get(button) is not None) is exists
+    # Somebody may start it in Hus, so the sensor stays
+    assert get_state(hass, "sensor.hus_aus_dem_haus").state == "idle"
+
+
+async def test_buttons_with_an_older_hus(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test every routine has a button if Hus does not say which one asks for Face ID."""
+    older = {key: value for key, value in LEAVING.items() if key != "nur_in_hus"}
+    await setup_entry(hass, aioclient_mock, mock_config_entry, ablaeufe=routines(older))
+    assert get_state(hass, "button.hus_start_aus_dem_haus").state == STATE_UNKNOWN
+
+
 async def test_renamed_routine(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,

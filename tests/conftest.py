@@ -143,6 +143,7 @@ def routine(routine_id: str, name: str, state: str = "ruht", **changes: Any) -> 
         "wartet": sum(item["stand"] == "wartet" for item in checks),
         "punkte": checks,
         "zuletzt": None,
+        "nur_in_hus": False,
         **changes,
     }
 

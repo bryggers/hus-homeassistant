@@ -100,7 +100,7 @@ Everything belongs to one device per Hus server.
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
 | A sensor for every routine | `idle`, `running`, `stuck`, or `done` |
-| A button for every routine | Starts it |
+| A button for every routine | Starts it. There is none if the routine asks for Face ID, because then only Hus itself can start it. |
 | Button **Retry what is stuck** | Only available while something is stuck |
 | Events **Activity**, **Routine** | See below |
 | Binary sensors **Connection to Home Assistant**, **Live connection** | Diagnostic, disabled by default. The first one is the connection Hus has to Home Assistant. |
@@ -222,7 +222,7 @@ For a bug report, download the diagnostics from the menu of the integration. The
 ### Known limitations
 
 - Unlocking and opening a gate is not possible through this integration. Hus asks for Face ID for that. The same goes for a scene that contains a lock or a gate, and for whatever is set to **Nur mit Face ID** (only with Face ID, or what your device calls it) in Hus, even behind a routine.
-- Routines are created in Hus. If the script behind one has to do with a lock, a gate, or an alarm panel, it is set to **Nur mit Face ID** by itself, because Hus cannot see whether the script opens something.
+- Routines are created in Hus. If the script behind one has to do with a lock, a gate, or an alarm panel, it is set to **Nur mit Face ID** by itself, because Hus cannot see whether the script opens something. Then it has no button in Home Assistant, and `hus.run_routine` ends in an error message.
 - Hus only watches over what it shows. A window that is hidden there does not count.
 - What happens while the live connection is interrupted does not appear as an event afterwards.
 - Names, hints, and messages come from Hus and are not translated.

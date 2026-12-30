@@ -364,6 +364,8 @@ class HusRoutine(HusModel):
     wartet: int
     punkte: list[HusCheck]
     zuletzt: HusLastRun | None
+    # Asks for Face ID, so no key can start it. None if Hus does not know. Since Hus 0.12
+    nur_in_hus: bool | None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HusRoutine:
@@ -382,6 +384,7 @@ class HusRoutine(HusModel):
             wartet=int(data["wartet"]),
             punkte=[HusCheck.from_dict(item) for item in data.get("punkte") or []],
             zuletzt=HusLastRun.from_dict(last_run) if last_run else None,
+            nur_in_hus=_flag(data.get("nur_in_hus", False)),
         )
 
     @property

@@ -26,7 +26,7 @@ A script in Home Assistant can stop halfway without anyone noticing. As a routin
 
 Create one under **Einstellungen > Abläufe**: choose the script or scene, and add what should be true afterwards.
 
-If the script has to do with a lock, a gate, or an alarm panel, the routine asks for Face ID, and automations cannot start it. If it only locks up, turn off **Nur mit Face ID** (only with Face ID, or what your device calls it) there.
+If the script has to do with a lock, a gate, or an alarm panel, the routine asks for Face ID. Then Home Assistant has no button for it, and automations cannot start it. If it only locks up, turn off **Nur mit Face ID** (only with Face ID, or what your device calls it) there.
 
 ## Locks and garage doors
 
