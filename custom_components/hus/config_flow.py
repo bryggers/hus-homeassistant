@@ -7,7 +7,7 @@ from typing import Any
 import probatio as vol
 
 from homeassistant.config_entries import (
-    SOURCE_HASSIO,
+    SOURCE_REAUTH,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
@@ -33,6 +33,7 @@ from .api import (
     HusAuthError,
     HusForbiddenError,
     HusNotFoundError,
+    HusRedirectError,
     HusWrongAppError,
 )
 from .connect import URL_SELECTOR, ConnectStep, async_remove_home_assistant_user
@@ -112,15 +113,14 @@ class HusConfigFlow(ConfigFlow, domain=DOMAIN):
             return "access_denied"
         except HusWrongAppError, HusNotFoundError:
             return "not_hus"
+        except HusRedirectError:
+            # The form to sign in again has no field for the address
+            return "redirected_reauth" if self.source == SOURCE_REAUTH else "redirected"
         except HusApiError:
             return "cannot_connect"
         except Exception:
             _LOGGER.exception("Unexpected error while connecting to Hus at %s", url)
             return "unknown"
-        # A waiting discovery must not keep the user from adding Hus by hand
-        await self.async_set_unique_id(
-            self._info.instanz_id, raise_on_progress=self.source == SOURCE_HASSIO
-        )
         return None
 
     async def _async_validate_input(
@@ -133,6 +133,8 @@ class HusConfigFlow(ConfigFlow, domain=DOMAIN):
             return {CONF_URL: "invalid_url"}, {}
         if error := await self._async_validate_connection(url, api_key):
             return {"base": error}, {}
+        # A waiting discovery must not keep the user from adding Hus by hand
+        await self.async_set_unique_id(self._info.instanz_id, raise_on_progress=False)
         return {}, {CONF_URL: url, CONF_API_KEY: api_key}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -164,12 +166,31 @@ class HusConfigFlow(ConfigFlow, domain=DOMAIN):
         url = f"http://{host}:{port}"
         if error := await self._async_validate_connection(url, api_key):
             return self.async_abort(reason=error)
+        # What the app said before is outdated, for example after a reinstallation
+        flows = self.hass.config_entries.flow
+        for flow in flows.async_progress_by_init_data_type(
+            HassioServiceInfo, lambda info: info.slug == discovery_info.slug
+        ):
+            if flow["flow_id"] != self.flow_id:
+                flows.async_abort(flow["flow_id"])
 
         self._data = {
             CONF_URL: url,
             CONF_API_KEY: api_key,
             CONF_SLUG: config.get("slug") or discovery_info.slug,
         }
+        entry = await self.async_set_unique_id(self._info.instanz_id)
+        # The helper below only reloads entries that are loaded or waiting to try again
+        if entry is not None and entry.state in (
+            ConfigEntryState.SETUP_ERROR,
+            ConfigEntryState.SETUP_IN_PROGRESS,
+        ):
+            return self.async_update_reload_and_abort(
+                entry,
+                data_updates=self._data,
+                reason="already_configured",
+                reload_even_if_entry_is_unchanged=entry.state is ConfigEntryState.SETUP_ERROR,
+            )
         self._abort_if_unique_id_configured(updates=self._data)
         self.context["title_placeholders"] = {"name": instance_name(self._info)}
         return await self.async_step_hassio_confirm()
@@ -178,11 +199,24 @@ class HusConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm adding the discovered Hus Home Assistant app."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return await self._async_start_connect()
+            # This may have waited for days, and the app may be gone or a new one by now
+            error = await self._async_validate_connection(
+                self._data[CONF_URL], self._data[CONF_API_KEY]
+            )
+            if error is None:
+                if self._info.instanz_id != self.unique_id:
+                    return self.async_abort(reason="instance_changed")
+                return await self._async_start_connect()
+            if error != "cannot_connect":
+                return self.async_abort(reason=error)
+            # It may just be starting. The Supervisor does not announce it a second time
+            errors["base"] = "app_cannot_connect"
 
         return self.async_show_form(
             step_id="hassio_confirm",
+            errors=errors,
             description_placeholders={
                 "name": instance_name(self._info),
                 "url": self._data[CONF_URL],

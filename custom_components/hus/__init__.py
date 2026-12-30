@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
@@ -61,6 +62,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: HusConfigEntry) -> bool:
     coordinator.async_watch_home_assistant()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The key works, so nobody has to enter another one after an earlier attempt failed
+    for flow in list(entry.async_get_active_flows(hass, {SOURCE_REAUTH})):
+        hass.config_entries.flow.async_abort(flow["flow_id"])
     # Last, so that no event arrives before the event entities listen
     coordinator.async_start_sse()
     return True

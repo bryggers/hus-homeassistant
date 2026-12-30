@@ -119,6 +119,10 @@ async def test_setup_device_and_unload(
         (None, None, "local_hus", "homeassistant://app/local_hus"),
         (None, None, None, BASE_URL),
         ("kaputt", "/", None, BASE_URL),
+        # Without its public address, Hus names itself like this
+        ("http://localhost:3200", None, None, BASE_URL),
+        ("http://127.0.0.1:3200", None, None, BASE_URL),
+        ("http://[::1]:3200", "/app/abc_hus", None, "homeassistant://app/abc_hus"),
     ],
 )
 async def test_configuration_url(

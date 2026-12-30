@@ -1,6 +1,7 @@
 """Small helpers shared by the Hus modules."""
 
 from collections.abc import Iterable
+from ipaddress import ip_address
 from urllib.parse import urlparse
 
 from .const import MAX_LISTED_NAMES
@@ -8,14 +9,23 @@ from .const import MAX_LISTED_NAMES
 
 def normalize_url(raw_url: str) -> str | None:
     """Return a base URL without trailing slash, or None if it is not http(s)."""
-    cleaned = raw_url.strip().rstrip("/")
     try:
-        parsed = urlparse(cleaned)
+        parsed = urlparse(raw_url.strip())
     except ValueError:
         return None
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return None
-    return cleaned
+    # Hus and Home Assistant live at the root, but people copy the address of a page
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def is_loopback(url: str) -> bool:
+    """Return whether an address only works on the machine it belongs to."""
+    host = urlparse(url).hostname or ""
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost" or host.endswith(".localhost")
 
 
 def first_names(names: Iterable[str]) -> list[str]:

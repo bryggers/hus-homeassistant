@@ -8,7 +8,12 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.hus.const import ACTIVITY_TYPES, DOMAIN, ROUTINE_EVENT_TYPES
+from custom_components.hus.const import (
+    ACTIVITY_TYPES,
+    DOMAIN,
+    PLATFORMS,
+    ROUTINE_EVENT_TYPES,
+)
 from custom_components.hus.models import HusSseEvent
 from custom_components.hus.repairs import read_only_issue_id
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
@@ -19,6 +24,7 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    Platform,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -67,6 +73,11 @@ async def press(hass: HomeAssistant, entity_id: str) -> None:
     await hass.services.async_call(
         BUTTON_DOMAIN, SERVICE_PRESS, target={ATTR_ENTITY_ID: entity_id}, blocking=True
     )
+
+
+def test_sensors_come_first() -> None:
+    """Test sensors know the new values when a binary sensor starts an automation."""
+    assert PLATFORMS.index(Platform.SENSOR) < PLATFORMS.index(Platform.BINARY_SENSOR)
 
 
 @pytest.mark.parametrize(
@@ -438,6 +449,14 @@ async def test_unavailable_without_hus(
 
     await refresh(hass, aioclient_mock, mock_config_entry)
     assert STATE_UNAVAILABLE not in {get_state(hass, entity_id).state for entity_id in entity_ids}
+
+
+def test_every_kind_in_the_log_is_known() -> None:
+    """Test the event entity leaves out nothing that the contract of the API names."""
+    assert set(ACTIVITY_TYPES) == {
+        *("aufgeschlossen", "abgeschlossen", "geoeffnet", "geschlossen", "angehalten"),
+        *("eingeschaltet", "ausgeschaltet", "ablauf", "face_id"),
+    }
 
 
 @pytest.mark.parametrize(

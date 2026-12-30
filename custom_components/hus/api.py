@@ -43,6 +43,14 @@ class HusConnectionError(HusApiError):
     """Raised when Hus cannot be reached or gives an unexpected answer."""
 
 
+class HusRedirectError(HusConnectionError):
+    """Raised when the address leads to another one.
+
+    Nothing follows it there: aiohttp drops the API key on the way, and the answer
+    would be that the key is wrong.
+    """
+
+
 class HusWrongAppError(HusConnectionError):
     """Raised when something else than Hus answers at the address."""
 
@@ -113,6 +121,8 @@ class HusApiClient:
         if 200 <= response.status < 300:
             return
         message = f"HTTP {response.status}"
+        if 300 <= response.status < 400:
+            raise HusRedirectError(message, status=response.status)
         try:
             payload = await response.json(content_type=None)
         except ValueError:
@@ -143,6 +153,7 @@ class HusApiClient:
                 headers=headers,
                 json=json_body,
                 timeout=aiohttp.ClientTimeout(total=timeout),
+                allow_redirects=False,
             ) as response:
                 await self._raise_for_status(response)
                 data = await response.json(content_type=None)
@@ -151,7 +162,7 @@ class HusApiClient:
                 f"Error communicating with Hus: {err or type(err).__name__}"
             ) from err
         except ValueError as err:
-            # Such as a login page, which is also what an old Hus sends
+            # Such as the login page of something in front of Hus
             raise HusWrongAppError(f"The answer at {path} is not JSON") from err
 
         if not isinstance(data, dict):
@@ -269,6 +280,7 @@ class HusApiClient:
                 f"{self._base_url}/api/v1/ereignisse",
                 headers={**self._headers("text/event-stream"), "Cache-Control": "no-cache"},
                 timeout=timeout,
+                allow_redirects=False,
             ) as response:
                 await self._raise_for_status(response)
                 on_connected()

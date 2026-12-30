@@ -108,7 +108,7 @@ The sensor of a routine says in its attributes what is `stuck`, how many points 
 
 | Event entity | Event types |
 |---|---|
-| Activity | `unlocked`, `locked`, `opened`, `closed`, `switched_on`, `switched_off`, `routine_started`, `passkey` |
+| Activity | `unlocked`, `locked`, `opened`, `closed`, `stopped`, `switched_on`, `switched_off`, `routine_started`, `passkey` |
 | Routine | `started`, `stuck`, `finished` |
 
 Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. `switched_on` and `switched_off` are about cameras and the guest mode, `passkey` means that Face ID was set up, removed, or reset.

@@ -53,10 +53,13 @@
       }
     },
     "error": {
+      "app_cannot_connect": "The Hus app does not answer. Check whether it is running, then try again.",
       "cannot_connect": "Hus does not answer. Check the address and the network.",
       "invalid_auth": "Hus rejected the API key.",
       "access_denied": "Something at this address refuses access (HTTP 403). A proxy or firewall in front of Hus may be in the way.",
       "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "redirected": "This address redirects. Enter the address it leads to, usually with https instead of http. If it leads to a sign-in page in front of Hus, use an address without that page.",
+      "redirected_reauth": "The address of Hus redirects. Under Reconfigure, enter the one it leads to, usually with https instead of http.",
       "not_hus": "There is no Hus at this address, or it is too old for this integration. A login page in front of Hus is in the way as well.",
       "unknown": "Unexpected error. The log has the details.",
       "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
@@ -65,14 +68,16 @@
     },
     "abort": {
       "already_configured": "This Hus server is already set up.",
-      "cannot_connect": "The Hus app that was found does not answer.",
-      "invalid_auth": "The Hus app that was found sent an invalid API key.",
+      "cannot_connect": "The Hus app that was found does not answer. Once it runs again, restart Home Assistant to find it.",
+      "invalid_auth": "The Hus app that was found sent an invalid API key. Restart the app, and it sends a new one.",
       "access_denied": "The Hus app that was found refuses access.",
       "not_hus": "The app that was found is not Hus, or it is too old for this integration.",
+      "redirected": "The Hus app that was found redirects to another address.",
+      "instance_changed": "By now there is a different Hus at this address. Restart Home Assistant to find it.",
       "unknown": "Unexpected error. The log has the details.",
       "reauth_successful": "Hus accepted the new API key.",
       "reconfigure_successful": "The connection to Hus has been changed.",
-      "wrong_instance": "There is a different Hus at this address. Add it as a new entry instead."
+      "wrong_instance": "There is a different Hus at this address, for example after a reinstallation. Add it as a new entry. If the previous one no longer exists, delete this entry."
     }
   },
   "options": {
@@ -178,6 +183,7 @@
               "locked": "Locked",
               "opened": "Opened",
               "closed": "Closed",
+              "stopped": "Stopped",
               "switched_on": "Switched on",
               "switched_off": "Switched off",
               "routine_started": "Routine started",

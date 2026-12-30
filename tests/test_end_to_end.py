@@ -461,8 +461,9 @@ async def test_forms_in_the_browser(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.usefixtures("socket_enabled")
 async def test_hus_does_not_reach_home_assistant(
-    hass: HomeAssistant, hus: FakeHus, hus_url: str, ha_url: str
+    hass: HomeAssistant, hus: FakeHus, hus_url: str
 ) -> None:
     """Test an address with something else behind it is reported in the form."""
     users = await hass.auth.async_get_users()
@@ -473,7 +474,8 @@ async def test_hus_does_not_reach_home_assistant(
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: f"{ha_url}/anderes"},
+        # Something answers there, but it is Hus itself
+        {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: hus_url},
     )
     assert result["errors"] == {CONF_HOME_ASSISTANT_URL: "home_assistant_not_found"}
     assert result["description_placeholders"] == {"reason": "Hier antwortet niemand."}

@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_SLUG, DOMAIN, MANUFACTURER
 from .coordinator import HusConfigEntry, HusCoordinator
-from .helpers import normalize_url
+from .helpers import is_loopback, normalize_url
 from .models import HusInfo, HusRoutine
 
 
@@ -25,7 +25,8 @@ def instance_name(info: HusInfo) -> str:
 
 def configuration_url(entry: HusConfigEntry, info: HusInfo) -> str:
     """Return the address that opens Hus in a browser."""
-    if info.link and (link := normalize_url(info.link)):
+    # Without its public address, Hus names localhost
+    if (link := normalize_url(info.link or "")) and not is_loopback(link):
         return link
     if info.ha_pfad and (path := info.ha_pfad.strip("/")):
         return f"homeassistant://{path}"

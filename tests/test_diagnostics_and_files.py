@@ -146,11 +146,25 @@ def test_every_error_is_translated() -> None:
         *(f"home_assistant_{problem}" for problem in ("not_found", "conflict", "failed")),
         *("cannot_connect", "invalid_auth", "invalid_url"),
     }
-    setup_errors = {"access_denied", "not_hus", "unknown"}
+    setup_errors = {"access_denied", "not_hus", "redirected", "unknown"}
     assert texts["options"]["error"].keys() == connect_errors
-    assert texts["config"]["error"].keys() == connect_errors | setup_errors
-    # A discovered app cannot show a form, so it is aborted with the same errors
-    assert texts["config"]["abort"].keys() >= setup_errors | {"cannot_connect", "invalid_auth"}
+    assert texts["config"]["error"].keys() == connect_errors | setup_errors | {
+        "app_cannot_connect",
+        "redirected_reauth",
+    }
+    # An app that was found has no form for its address, so it is aborted with the same errors
+    assert texts["config"]["abort"].keys() == setup_errors | {
+        *("already_configured", "cannot_connect", "instance_changed", "invalid_auth"),
+        *("reauth_successful", "reconfigure_successful", "wrong_instance"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("language", "advice"), [("en", "delete this entry"), ("de", "lösche diesen Eintrag")]
+)
+def test_text_for_the_entry_of_a_hus_that_is_gone(language: str, advice: str) -> None:
+    """Test whoever signs in again after a reinstallation is not led in circles."""
+    assert advice in load_json(f"translations/{language}.json")["config"]["abort"]["wrong_instance"]
 
 
 def test_states_are_translated() -> None:

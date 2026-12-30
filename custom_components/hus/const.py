@@ -11,11 +11,13 @@ MANUFACTURER: Final = "Hus"
 # Value of "app" in GET /api/v1/info that identifies a Hus server
 APP_HUS: Final = "hus"
 
+# Sensors first: Home Assistant writes the states in this order. An automation that
+# starts with a binary sensor then finds the matching list, not the one from before.
 PLATFORMS: Final[list[Platform]] = [
+    Platform.SENSOR,
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.EVENT,
-    Platform.SENSOR,
 ]
 
 # Shown in the forms, because translations must not contain addresses
@@ -118,6 +120,7 @@ ACTIVITY_TYPES: Final[dict[str, str]] = {
     "abgeschlossen": "locked",
     "geoeffnet": "opened",
     "geschlossen": "closed",
+    "angehalten": "stopped",
     "eingeschaltet": "switched_on",
     "ausgeschaltet": "switched_off",
     "ablauf": "routine_started",
