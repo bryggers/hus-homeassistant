@@ -94,6 +94,8 @@ If you changed something in `/config/custom_components/hus`, back it up and turn
 
 The app is part of every Home Assistant backup. Before each one, it writes a consistent copy of its database, and after a restore it loads that copy on the next start. The database it replaces is kept until the app has started once more. If a backup breaks off halfway, the copy stays behind, but the app notices that it is outdated and leaves the database alone.
 
+After a restore, everybody signs in once more at the public address, and open invitations no longer work. Otherwise a phone that somebody has signed out since the backup would be back in. The page in the sidebar works as before. People, passwords, Face ID, and keys are those from the backup again: Whoever you have removed since has to be removed once more. If a device was lost, reset Face ID of its owner again under **Einstellungen > Personen**. That also ends its notifications.
+
 If you get a Docker server later, a Home Assistant backup is enough to [move Hus there](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German). From there into the app, only rooms, names, and routines go along, as a file under **Einstellungen > Technik**.
 
 ## Troubleshooting

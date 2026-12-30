@@ -316,6 +316,43 @@ def test_a_database_that_does_not_start(app: App) -> None:
     assert app.read("slept")
 
 
+def restore(app: App, **stand_ins: str) -> int:
+    """Start with a backup that was just restored, and note what happens to the database."""
+    app.write("postgres-ready", "")
+    app.write("data/backup/hus.dump", "dump")
+    app.write("data/backup/restoring", "")
+    app.write("app/src/lib/server/db/migrate.ts", "")
+    # Would need a real one
+    app.write("usr/local/bin/hus-ensure-api-key.mjs", "")
+    note = 'echo "$(basename "$0")" >> "${ROOT}/database"; ls "${ROOT}/data/backup" >> "${ROOT}/database"'
+    commands = {"pg_restore": note, "psql": f'{note}; cat >> "${{ROOT}}/database"', **stand_ins}
+    for name, body in commands.items():
+        app.write(f"bin/{name}", f"#!/bin/bash\n{body}\n").chmod(0o755)
+    return app.run(INIT_DATABASE)
+
+
+def test_nobody_comes_back_with_a_backup(app: App) -> None:
+    """Test a lost phone that was signed out stays out, and so does an old invitation."""
+    assert restore(app) == 0, app.output
+    _, restored = app.read("database").split("pg_restore\n")
+    assert re.findall(r"^DELETE FROM (.*);$", restored, re.MULTILINE) == [
+        "sitzung",
+        "einladung WHERE eingeloest_am IS NULL",
+        "passwort_link WHERE eingeloest_am IS NULL",
+    ]
+    # Until then, the next start has to load the backup once more
+    assert restored.index("restoring") < restored.index("DELETE FROM sitzung")
+    assert sorted(path.name for path in (app.root / "data/backup").iterdir()) == ["restored"]
+
+
+def test_a_backup_that_does_not_load_completely(app: App) -> None:
+    """Test the next start tries again, rather than going on with everybody signed in."""
+    failing = 'grep -q "DELETE FROM sitzung" && exit 3 || exit 0'
+    assert restore(app, psql=failing) == 1
+    assert "fatal: The backup could not be loaded." in app.output
+    assert {"hus.dump", "restoring"} <= {path.name for path in (app.root / "data/backup").iterdir()}
+
+
 def test_integration_is_installed_and_updated(app: App) -> None:
     """Test the integration is copied if it is missing or older, and never over a newer one."""
     target = app.root / "config/custom_components/hus"

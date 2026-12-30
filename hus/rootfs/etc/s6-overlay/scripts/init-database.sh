@@ -59,6 +59,8 @@ if [[ -s "${DUMP_FILE}" ]]; then
     bashio::log.notice "Restoring Hus database from ${DUMP_FILE}..."
     # A dump somebody copied here by hand may belong to root
     chown postgres:postgres "${DUMP_FILE}"
+    # Everybody signs in again afterwards. Otherwise a phone that somebody has signed out
+    # since the backup would be back in, and an invitation taken back would work again.
     if ! su-exec postgres pg_restore \
         --single-transaction \
         --clean \
@@ -69,7 +71,13 @@ if [[ -s "${DUMP_FILE}" ]]; then
         -h /run/postgresql \
         -U postgres \
         -d hus \
-        "${DUMP_FILE}"; then
+        "${DUMP_FILE}" ||
+        ! su-exec postgres psql -v ON_ERROR_STOP=1 -h /run/postgresql -U postgres -d hus <<'SQL'
+DELETE FROM sitzung;
+DELETE FROM einladung WHERE eingeloest_am IS NULL;
+DELETE FROM passwort_link WHERE eingeloest_am IS NULL;
+SQL
+    then
         bashio::log.fatal "The backup could not be loaded. The database that came with it is kept in ${PGDATA}.pre-restore, and the next start tries again. If that keeps failing, restore another backup of this app."
         exit 1
     fi
