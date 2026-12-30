@@ -248,7 +248,7 @@ class HusHouse(HusModel):
     def is_lock_door_open(self) -> bool:
         """Return whether the door of a lock is open, although the bolt is out.
 
-        Hus only lists the door itself as open if nobody has hidden its contact.
+        Before 0.12, Hus only listed the door itself if nobody had hidden its contact.
         """
         return self.everything_locked is False and not self.unlocked_names
 

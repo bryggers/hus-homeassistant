@@ -1,7 +1,9 @@
 configuration:
   household_name:
     name: Name des Haushalts
-    description: Steht in Home Assistant, falls es mehr als ein Hus gibt.
+    description: >-
+      Steht in Home Assistant hinter Hus, und in den Entitäts-IDs, wenn du die Integration danach einrichtest.
+      Leer genügt, wenn es nur ein Hus gibt.
   ha_ingress_registration:
     name: Wer Hus öffnen darf
     description: >-
@@ -15,7 +17,8 @@ configuration:
   app_pictures:
     name: Bilder der Apps vom Apple TV
     description: >-
-      Für die Fernbedienung holt Hus sie bei Apple, jedes einmal. Hinaus geht dabei nur, um welche Apps es geht.
+      Für die Fernbedienung holt Hus sie bei Apple, speichert sie und sieht einmal im Monat nach neuen, bei einer App ohne Bild jeden Tag.
+      Apple erfährt dabei, um welche Apps es geht, und das Land, das in Home Assistant eingestellt ist.
       Ausgeschaltet stehen dort ihre Namen. Die Bilder gehören den Anbietern der Apps.
   origin:
     name: Öffentliche Adresse

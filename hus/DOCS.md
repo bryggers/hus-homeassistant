@@ -71,10 +71,10 @@ Home Assistant hides options without a value until you turn on **Show unused opt
 
 | Option | Default | |
 |---|---|---|
-| `household_name` | | Shown in Home Assistant |
+| `household_name` | | Stands behind Hus in Home Assistant, such as **Hus (Beach house)**, and in the entity IDs if you set up the integration afterwards. You only need it for more than one Hus |
 | `ha_ingress_registration` | `all` | `all`: everyone with a Home Assistant account who may control something there. `invited`: only the first person, everyone else has to be let in under **Einstellungen > Personen** |
 | `ha_ingress_role` | `everything` | What new people may do. `child`: lights, covers, and scenes |
-| `app_pictures` | `false` | Shows the pictures of the apps on an Apple TV in the remote. Hus gets them from Apple (`itunes.apple.com`, `apps.apple.com`, `mzstatic.com`), each of them once, and only sends which apps it is about. Without this, the remote shows their names. The pictures belong to the publishers of the apps |
+| `app_pictures` | `false` | Shows the pictures of the apps on an Apple TV in the remote. Hus gets them from Apple (`itunes.apple.com`, `apps.apple.com`, `mzstatic.com`), keeps them, and looks for new ones once a month, or every day for an app that has none. Apple learns which apps it is about, and the country you have set in Home Assistant. Without this, the remote shows their names. The pictures belong to the publishers of the apps |
 | `origin` | | Public address for direct access, for example `https://hus.example.com` |
 | `vapid_subject` | | Contact for Apple, Google, and Mozilla, who deliver the notifications: an email address or an https address. Without it, they get `https://github.com/bryggers/hus` |
 | `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. If it asks for a password: `http://name:password@192.168.1.20:8428`, with special characters in it encoded, such as `#` as `%23` and `/` as `%2F`. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
@@ -85,8 +85,16 @@ Some things have no option on purpose:
 
 - **Home Assistant:** The connection comes from the Supervisor.
 - **Time zone:** It is the one of Home Assistant. If you change it there, restart the app.
-- **OpenID Connect, passwords, and what Hus may switch:** You find these in Hus under **Einstellungen > Technik**.
-- **A screen on the wall** (`/wand`) that signs in by itself, and sending metrics to another server, need [Hus on a server of your own](https://github.com/bryggers/hus/blob/main/docs/installation.md) (in German). Prometheus can read the numbers here as well: at the public address under `/metrics`, with a key from **Einstellungen > Technik**.
+- **OpenID Connect and passwords:** You find both in Hus under **Einstellungen > Technik**.
+- **What Hus may switch:** You find this there as well. You can turn off opening, the heating, cameras and switches, and the TV, for everybody. Lights, covers, and scenes always work, and so do closing and locking.
+
+These need [Hus on a server of your own](https://github.com/bryggers/hus/blob/main/docs/installation.md) (in German):
+
+- Only looking, with nothing to switch at all.
+- A screen on the wall (`/wand`) that signs in by itself.
+- Care from [Pleje](https://github.com/bryggers/pleje) for only one group of your OpenID provider. Here, every adult sees it.
+- Certificates from an authority of your own, for example at your OpenID provider.
+- Sending metrics to another server. Prometheus can read the numbers here as well: at the public address under `/metrics`, with a key from **Einstellungen > Technik**.
 
 If you changed something in `/config/custom_components/hus`, back it up and turn off `install_integration` before you start the app. It replaces an older version of the integration, including your changes. A folder it cannot identify stays as it is.
 

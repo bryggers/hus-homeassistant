@@ -95,8 +95,8 @@ Everything belongs to one device per Hus server.
 
 | Entity | |
 |---|---|
-| Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. A door with a lock counts even if its contact is hidden in Hus, but then it has no name here. |
-| Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
+| Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. A door with a lock counts even if its contact is hidden in Hus. If that one does not report, `not_reporting` does not name it. |
+| Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. Unknown if a lock, or the contact at its door, does not report. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
 | A sensor for every routine | `idle`, `running`, `stuck`, or `done` |
@@ -116,7 +116,7 @@ The sensor of a routine says in its attributes what is `stuck`, how many points 
 | Activity | `unlocked`, `locked`, `opened`, `closed`, `stopped`, `switched_on`, `switched_off`, `routine_started`, `passkey` |
 | Routine | `started`, `stuck`, `finished` |
 
-Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. For doors and gates, the event waits until the device reports it. `stopped` means a gate. `switched_on` and `switched_off` are about cameras and the guest mode, `passkey` means that Face ID was set up, removed, or reset.
+Activity is what the log in Hus shows: somebody has done something through Hus. A door that is opened with a key does not appear there. For doors and gates, the event waits until the device reports it. `stopped` means a gate. `switched_on` and `switched_off` are about cameras, the guest mode, and whatever is set to **Nur mit Face ID** (only with Face ID), such as a door opener. `routine_started` can also be a scene that contains a lock or a gate. `passkey` means that Face ID was set up, removed, or reset.
 
 All details are attributes of the event entity, with the German names of the Hus API: `text`, `wer` (who), `geraet` (device), and `am` (when), or for a routine `name`, `haengt` (what is stuck), `wer`, and `gestartet_am`. If Hus is told to keep names to itself (**Einstellungen › Technik**), `wer` is empty.
 
@@ -214,7 +214,7 @@ actions:
 - **"Hus is not connected to Home Assistant"**: Open **Configure**. If the connection is broken, it is offered again. If Hus says that it already has access, somebody has entered that in Hus. Disconnect it there first.
 - **"The API key of Hus may only read"**: Create a key for **schalten und lesen** (switch and read) in Hus, and enter it under **Reconfigure**.
 - **"Das geht nur in Hus selbst ..."** (only in Hus itself): If it is about a routine that locks up but opens nothing, turn off **Nur mit Face ID** for it under **Einstellungen › Abläufe**.
-- **Something open is unknown**: Look at the attribute `not_reporting`. It can be an empty battery, or a gate that only takes commands and never says whether it is closed.
+- **Something open is unknown**: Look at the attribute `not_reporting`. It can be an empty battery, or a gate that only takes commands and never says whether it is closed. If the attribute is empty, it can be the contact at a door with a lock, if somebody has hidden that contact in Hus.
 - **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Hus may be holding back the event stream (`/api/v1/ereignisse`).
 
 For a bug report, download the diagnostics from the menu of the integration. They contain numbers and versions, but no keys, no addresses, and no names of people, devices, rooms, or routines.

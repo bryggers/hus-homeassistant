@@ -1,7 +1,9 @@
 configuration:
   household_name:
     name: Household name
-    description: Shown in Home Assistant if you have more than one Hus.
+    description: >-
+      Stands behind Hus in Home Assistant, and in the entity IDs if you set up the integration afterwards.
+      Leave it empty if there is only one Hus.
   ha_ingress_registration:
     name: Who may open Hus
     description: >-
@@ -15,7 +17,8 @@ configuration:
   app_pictures:
     name: Pictures of the apps on an Apple TV
     description: >-
-      For the remote, Hus gets them from Apple, each of them once. It only sends which apps it is about.
+      For the remote, Hus gets them from Apple, keeps them, and looks for new ones once a month, or every day for an app that has none.
+      Apple learns which apps it is about, and the country you have set in Home Assistant.
       Without this, the remote shows their names. The pictures belong to the publishers of the apps.
   origin:
     name: Public address
