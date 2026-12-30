@@ -149,6 +149,12 @@ async def test_what_is_open(
             "Alles ist zu. Ob Garagentür abgeschlossen ist, weiß Hus nicht.",
             "Everything is closed. Hus does not know whether Garagentür is locked.",
         ),
+        # The bolt is out, but the door stands open, and somebody has hidden its contact
+        (
+            {**HOUSE_CLOSED, "abgeschlossen": False},
+            "Eine Tür mit Schloss steht offen.",
+            "A door with a lock is open.",
+        ),
         # Never a yes if something does not report
         (
             house(not_reporting=(silent("Fenster Bad", "fenster"), silent("Decke Garage"))),

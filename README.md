@@ -95,7 +95,7 @@ Everything belongs to one device per Hus server.
 
 | Entity | |
 |---|---|
-| Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. |
+| Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. A door with a lock counts even if its contact is hidden in Hus, but then it has no name here. |
 | Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
@@ -238,6 +238,8 @@ pip install -r requirements_test.txt
 ruff check . && ruff format --check . && mypy
 pytest -n auto --cov
 ```
+
+The tests of the app run its start scripts and need Bash, `jq`, and Node.js for that. Under **Actions**, **Home Assistant OS** installs the published app on a fresh system ([details](.github/haos/README.md)).
 
 ## Deutsch
 

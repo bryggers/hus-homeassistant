@@ -74,6 +74,7 @@ _PHRASES_DE: dict[str, str] = {
     "more": "{count} weitere",
     "open_one": "{names} ist offen.",
     "open": "{names} sind offen.",
+    "lock_door_open": "Eine Tür mit Schloss steht offen.",
     "tilted_one": "{names} ist gekippt.",
     "tilted": "{names} sind gekippt.",
     "unlocked_one": "{names} ist nicht abgeschlossen.",
@@ -110,6 +111,7 @@ _PHRASES_EN: dict[str, str] = {
     "more": "{count} more",
     "open_one": "{names} is open.",
     "open": "{names} are open.",
+    "lock_door_open": "A door with a lock is open.",
     "tilted_one": "{names} is tilted.",
     "tilted": "{names} are tilted.",
     "unlocked_one": "{names} is not locked.",
@@ -249,6 +251,8 @@ async def async_say_what_is_open(hass: HomeAssistant, language: str) -> str:
         *_about("open", _names(lambda house: house.open_names), phrases),
         *_about("tilted", _names(lambda house: house.tilted_names), phrases),
     ]
+    if not sentences and any(house.is_lock_door_open for house in houses):
+        sentences.append(phrases["lock_door_open"])
     if not sentences:
         # Say no more than Hus is sure of, and nothing at all with a problem somewhere
         locked = [house.everything_locked for house in houses if house.schloesser]

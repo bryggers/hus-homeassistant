@@ -234,7 +234,17 @@ class HusHouse(HusModel):
     @property
     def everything_closed(self) -> bool | None:
         """Return whether everything is closed, None if Hus does not know."""
+        if self.is_lock_door_open:
+            return False
         return self.alles_zu if self.is_connected else None
+
+    @property
+    def is_lock_door_open(self) -> bool:
+        """Return whether the door of a lock is open, although the bolt is out.
+
+        Hus only lists the door itself as open if nobody has hidden its contact.
+        """
+        return self.everything_locked is False and not self.unlocked_names
 
     @property
     def everything_locked(self) -> bool | None:
