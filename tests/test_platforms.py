@@ -86,6 +86,8 @@ def test_sensors_come_first() -> None:
         (HOUSE_CLOSED, STATE_OFF, ([], [], [])),
         (HOUSE_PAYLOAD, STATE_ON, (["Garagentor"], ["Fenster Ida"], ["Fenster Bad"])),
         (house(opening("Fenster Ida", "gekippt")), STATE_ON, ([], ["Fenster Ida"], [])),
+        # Nobody knows about a gate that only listens, and it is named for that
+        (house(uncertain=(silent("Hoftor", "tor"),)), STATE_UNKNOWN, ([], [], ["Hoftor"])),
         # The bolt is out, but the door stands open, and somebody has hidden its contact
         ({**HOUSE_CLOSED, "abgeschlossen": False}, STATE_ON, ([], [], [])),
         (house(locks=(lock("Garagentür", "offen"),)), STATE_OFF, ([], [], [])),

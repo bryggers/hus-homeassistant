@@ -210,7 +210,12 @@ async def test_optional_and_unknown_fields(
     mock_standard_endpoints(
         aioclient_mock,
         info={"app": "hus", "version": "0.3.0", "instanz_id": "x", "neu": True},
-        haus={**HOUSE_DISCONNECTED, "stand": "in_wartung", "neu": []},
+        haus={
+            **{key: value for key, value in HOUSE_DISCONNECTED.items() if key != "ungewiss"},
+            "stand": "in_wartung",
+            "schloesser": [{"id": "lock.x", "name": "Haustür", "stand": "zu", "neu": 1}],
+            "neu": [],
+        },
         ablaeufe={"ablaeufe": [minimal], "neu": 1},
         verbund={"home_assistant": {"stand": "aus"}, "neu": {}},
     )
@@ -219,7 +224,11 @@ async def test_optional_and_unknown_fields(
     assert info.is_read_only is False
     assert info.funktionen.home_assistant is False
     assert info.funktionen.schalten is True
-    assert (await client.async_get_house()).is_connected is False
+    parsed = await client.async_get_house()
+    assert parsed.is_connected is False
+    # Before Hus 0.12
+    assert parsed.ungewiss == []
+    assert parsed.schloesser[0].tuer is None
     [item] = await client.async_get_routines()
     assert item.zuletzt is None
     assert item.is_stuck is False
@@ -239,13 +248,15 @@ def test_names_of_the_house() -> None:
             silent("Badtür", "tuer", inside=True),
             silent("Tür Garten", "terrasse"),
         ),
+        # Home Assistant only assumes how these are, they never report back
+        uncertain=(silent("Hoftor", "tor"), silent("Kellertür", "schloss")),
     )
     parsed = HusHouse.from_dict(data)
     assert parsed.everything_closed is False
     assert parsed.everything_locked is False
     assert parsed.open_names == ["Garagentor"]
     assert parsed.tilted_names == ["Fenster Ida"]
-    assert parsed.silent_opening_names == ["Fenster Bad", "Tür Garten"]
+    assert parsed.silent_opening_names == ["Fenster Bad", "Tür Garten", "Hoftor"]
     assert parsed.unlocked_names == ["Garagentür"]
     assert parsed.unknown_lock_names == ["Haustür"]
 

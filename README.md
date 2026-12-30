@@ -133,7 +133,7 @@ The same data is fired on the event bus as `hus_event`, with `event_type` set to
 
 With more than one Hus server, also set `entry_id`. If a name is ambiguous, the action fails and lists all matches with their IDs.
 
-The responses contain the fields of the [Hus API](https://github.com/bryggers/hus/blob/main/docs/api.md), which are in German. `hus.run_routine` returns the routine as `ablauf`, whose `stand` is `laeuft` (running), `haengt` (stuck), or `fertig` (done). `hus.set_covers` returns `ausgelassen` (left out, each with a `grund`: `tuer_offen` for an open door, `tuer_stumm` for a door that does not report, `stumm` for a cover that does not report) and `hinweis` (a sentence about that, or nothing).
+The responses contain the fields of the [Hus API](https://github.com/bryggers/hus/blob/main/docs/api.md), which are in German. `hus.run_routine` returns the routine as `ablauf`, whose `stand` is `laeuft` (running), `haengt` (stuck), or `fertig` (done). `hus.set_covers` returns `ausgelassen` (left out, each with a `grund`: `tuer_offen` for an open door, `tuer_stumm` for a door that does not report, `stumm` for a cover that does not report, `nur_ganz` for one that only opens or closes completely) and `hinweis` (a sentence about that, or nothing).
 
 ### Assist
 
@@ -213,7 +213,7 @@ actions:
 - **"Hus did not reach Home Assistant at this address"**: The address has to work from the Hus server, not from your browser. If Hus runs in a container, `localhost` and names ending in `.local` do not work there.
 - **"Hus is not connected to Home Assistant"**: Open **Configure**. If the connection is broken, it is offered again. If Hus says that it already has access, somebody has entered that in Hus. Disconnect it there first.
 - **"The API key of Hus may only read"**: Create a key for **schalten und lesen** (switch and read) in Hus, and enter it under **Reconfigure**.
-- **Something open is unknown**: Look at the attribute `not_reporting`, there may be an empty battery.
+- **Something open is unknown**: Look at the attribute `not_reporting`. It can be an empty battery, or a gate that only takes commands and never says whether it is closed.
 - **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Hus may be holding back the event stream (`/api/v1/ereignisse`).
 
 For a bug report, download the diagnostics from the menu of the integration. They contain numbers and versions, but no keys and no names of people, devices, rooms, or routines.

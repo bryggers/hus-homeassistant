@@ -161,6 +161,12 @@ async def test_what_is_open(
             "Ob alles zu ist, weiß Hus nicht sicher. Fenster Bad meldet sich nicht.",
             "Hus is not sure whether everything is closed. Fenster Bad does not report.",
         ),
+        # A gate with a remote control that Home Assistant only sends to
+        (
+            house(uncertain=(silent("Hoftor", "tor"),)),
+            "Ob alles zu ist, weiß Hus nicht sicher. Hoftor meldet sich nicht.",
+            "Hus is not sure whether everything is closed. Hoftor does not report.",
+        ),
         # The verdict of Hus counts, not what could be concluded from the names
         ({**HOUSE_CLOSED, "abgeschlossen": None}, "Alles ist zu.", "Everything is closed."),
         (

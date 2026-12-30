@@ -46,10 +46,17 @@ def opening(name: str, state: str = "offen", kind: str = "fenster") -> dict[str,
     }
 
 
-def lock(name: str, state: str | None = "zu") -> dict[str, Any]:
-    """Return a lock."""
+def lock(name: str, state: str | None = "zu", door: str | None = None) -> dict[str, Any]:
+    """Return a lock, and what the contact of its door says."""
     entity_id = f"lock.{name.lower().replace(' ', '_')}"
-    return {"id": entity_id, "name": name, "stand": state, "raum": "Garage", "seit": None}
+    return {
+        "id": entity_id,
+        "name": name,
+        "stand": state,
+        "tuer": door,
+        "raum": "Garage",
+        "seit": None,
+    }
 
 
 def silent(name: str, kind: str = "licht", *, inside: bool = False) -> dict[str, Any]:
@@ -63,6 +70,7 @@ def house(
     locks: tuple[dict[str, Any], ...] = (lock("Garagentür"),),
     lights: tuple[str, ...] = (),
     not_reporting: tuple[dict[str, Any], ...] = (),
+    uncertain: tuple[dict[str, Any], ...] = (),
     **changes: Any,
 ) -> dict[str, Any]:
     """Return the answer of GET /haus, judged by the rules of its contract."""
@@ -71,7 +79,7 @@ def house(
     closed: bool | None = True
     if openings:
         closed = False
-    elif any(item["art"] in outside and not item["innen"] for item in not_reporting):
+    elif any(item["art"] in outside and not item["innen"] for item in not_reporting + uncertain):
         closed = None
     locked: bool | None = None
     if "offen" in lock_states:
@@ -89,6 +97,7 @@ def house(
             for name in lights
         ],
         "stumm": list(not_reporting),
+        "ungewiss": list(uncertain),
         "zahlen": {
             "raeume": 14,
             "geraete": 83,

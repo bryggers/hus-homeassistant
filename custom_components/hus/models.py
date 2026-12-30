@@ -120,6 +120,8 @@ class HusLock(HusModel):
     id: str
     name: str
     stand: str | None
+    # What the contacts of its door say, if there are any. Since Hus 0.12
+    tuer: str | None
     raum: str | None
     seit: str | None
 
@@ -130,6 +132,7 @@ class HusLock(HusModel):
             id=str(data["id"]),
             name=str(data["name"]),
             stand=_str(data.get("stand")),
+            tuer=_str(data.get("tuer")),
             raum=_str(data.get("raum")),
             seit=_str(data.get("seit")),
         )
@@ -210,6 +213,8 @@ class HusHouse(HusModel):
     schloesser: list[HusLock]
     lichter: list[HusLight]
     stumm: list[HusSilentDevice]
+    # Gates and locks that only listen, so nobody knows how they are. Since Hus 0.12
+    ungewiss: list[HusSilentDevice]
     zahlen: HusCounts
 
     @classmethod
@@ -223,6 +228,7 @@ class HusHouse(HusModel):
             schloesser=[HusLock.from_dict(item) for item in data["schloesser"]],
             lichter=[HusLight.from_dict(item) for item in data["lichter"]],
             stumm=[HusSilentDevice.from_dict(item) for item in data["stumm"]],
+            ungewiss=[HusSilentDevice.from_dict(item) for item in data.get("ungewiss") or []],
             zahlen=HusCounts.from_dict(data["zahlen"]),
         )
 
@@ -270,7 +276,11 @@ class HusHouse(HusModel):
         """Return the names of gates, outer doors, and windows that do not report."""
         if not self.is_connected:
             return []
-        return [item.name for item in self.stumm if item.art in OPENING_KINDS and not item.innen]
+        return [
+            item.name
+            for item in (*self.stumm, *self.ungewiss)
+            if item.art in OPENING_KINDS and not item.innen
+        ]
 
     @property
     def unlocked_names(self) -> list[str]:
