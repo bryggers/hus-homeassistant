@@ -77,7 +77,7 @@ Home Assistant hides options without a value until you turn on **Show unused opt
 | `app_pictures` | `false` | Shows the pictures of the apps on an Apple TV in the remote. Hus gets them from Apple (`itunes.apple.com`, `apps.apple.com`, `mzstatic.com`), each of them once, and only sends which apps it is about. Without this, the remote shows their names. The pictures belong to the publishers of the apps |
 | `origin` | | Public address for direct access, for example `https://hus.example.com` |
 | `vapid_subject` | | Contact for Apple, Google, and Mozilla, who deliver the notifications: an email address or an https address. Without it, they get `https://github.com/bryggers/hus` |
-| `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. If it asks for a password: `http://name:password@192.168.1.20:8428`. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
+| `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. If it asks for a password: `http://name:password@192.168.1.20:8428`, with special characters in it encoded, such as `#` as `%23` and `/` as `%2F`. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
 | `install_integration` | `true` | Copies the integration to `/config/custom_components/hus` if it is missing or older |
 | `log_level` | `info` | |
 

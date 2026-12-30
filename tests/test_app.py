@@ -273,12 +273,29 @@ def test_pictures_of_apps(app: App) -> None:
     assert app.start_hus(app_pictures=True)["APP_BILDER"] == "an"
 
 
-def test_curves_from_victoriametrics(app: App) -> None:
-    """Test Hus reads old values where the household keeps them, or does without."""
-    address = "http://anna:geheim@victoria.example.net:8428"
-    assert app.start_hus(victoriametrics_url=address)["VM_URL"] == address
-    assert "VM_URL" not in app.start_hus(victoriametrics_url="tcp://anna:geheim@example.net")
-    assert "warning: Ignoring victoriametrics_url" in app.output
+@pytest.mark.parametrize(
+    ("address", "accepted"),
+    [
+        ("http://192.168.1.20:8428", True),
+        (" HTTPS://victoria.example.net/ ", True),
+        ("http://anna:geheim@victoria.example.net:8428", True),
+        ("http://anna:geheim%23@victoria.example.net:8428", True),
+        # Hus does not start with any of these
+        ("tcp://anna:geheim@victoria.example.net", False),
+        ("http://192.168.1.20:84280", False),
+        ("http://[fe80::1:8428", False),
+        ("http://anna:geheim#@victoria.example.net:8428", False),
+        ("http://anna:geheim?@victoria.example.net:8428", False),
+        ("http://anna:geheim/@victoria.example.net:8428", False),
+        # Would be port 12 of a server called anna
+        ("http://anna:12/geheim@victoria.example.net:8428", False),
+    ],
+)
+def test_curves_from_victoriametrics(app: App, address: str, accepted: bool) -> None:
+    """Test Hus reads old values where the household keeps them, or starts without."""
+    environment = app.start_hus(victoriametrics_url=address)
+    assert environment.get("VM_URL") == (address.strip() if accepted else None)
+    assert ("warning: Ignoring victoriametrics_url" in app.output) is not accepted
     assert "geheim" not in app.output
 
 

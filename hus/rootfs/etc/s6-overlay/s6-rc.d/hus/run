@@ -120,16 +120,21 @@ if [[ -z "${HA_APP_SLUG}" && -n "${SUPERVISOR_TOKEN:-}" ]]; then
 fi
 export HA_APP_SLUG
 
-# Power curves and earlier runs of a machine from VictoriaMetrics (optional). With
-# anything else than an http address, Hus would not start. Never print the input, it
-# can contain a password.
+# Power curves and earlier runs of a machine from VictoriaMetrics (optional). Hus does
+# not start with an address it cannot read, so this asks for the same. Never print the
+# input, it can contain a password.
 if bashio::config.has_value 'victoriametrics_url'; then
-    VM_URL="$(bashio::config 'victoriametrics_url')"
-    if [[ "${VM_URL}" =~ ^https?://[^[:space:]]+$ ]]; then
+    if VM_URL="$(bashio::config 'victoriametrics_url' | node -e '
+        const address = require("node:fs").readFileSync(0, "utf8").trim();
+        // The server ends at one of these, even if they are meant to belong to the password.
+        const cut = /^\w+:\/\/[^/\\?#]*[/\\?#].*@/.test(address);
+        if (!/^https?:\/\//i.test(address) || !URL.canParse(address) || cut) process.exit(1);
+        process.stdout.write(address);
+    ')"; then
         export VM_URL
     else
         unset VM_URL
-        bashio::log.warning "Ignoring victoriametrics_url. Enter an address that starts with http:// or https://."
+        bashio::log.warning "Ignoring victoriametrics_url. Enter an address that starts with http:// or https://. Special characters in the password have to be encoded: % as %25, / as %2F, # as %23, ? as %3F, and @ as %40."
     fi
 fi
 
