@@ -12,6 +12,11 @@ configuration:
     description: >-
       "everything" (default) or "child", which is limited to lights, covers, and scenes.
       You can change this for each person in Hus.
+  app_pictures:
+    name: Pictures of the apps on an Apple TV
+    description: >-
+      For the remote, Hus gets them from Apple, each of them once. It only sends which apps it is about.
+      Without this, the remote shows their names. The pictures belong to the publishers of the apps.
   origin:
     name: Public address
     description: >-

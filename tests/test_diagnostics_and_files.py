@@ -69,6 +69,8 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
     assert diagnostics["entry"]["data"]["api_key"] == REDACTED
     assert diagnostics["entry"]["data"][CONF_HA_USER_ID] == REDACTED
     assert diagnostics["entry"]["data"]["slug"] == "local_hus"
+    assert diagnostics["entry"]["data"]["url"] == REDACTED
+    assert diagnostics["instance"]["link"] == REDACTED
     assert diagnostics["instance"]["haushalt_name"] == REDACTED
     assert diagnostics["instance"]["instanz_id"] == INSTANCE_ID
     assert diagnostics["instance"]["bereich"] == "haushalt"
@@ -106,6 +108,8 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
     text = json.dumps(diagnostics, ensure_ascii=False)
     for private in (
         *(API_KEY, "0123456789abcdef", "Musterhaus", "Anna", "Ida", "Garage", "Garagentor"),
+        # People attach the file to a public issue, and a lock hangs on this address
+        "example.net",
         *("Esstisch", "Flur", "Ins Bett gehen", "gute-nacht", "lock.", "Wohnzimmer"),
     ):
         assert private not in text

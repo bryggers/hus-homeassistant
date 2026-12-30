@@ -90,6 +90,14 @@ case "$(bashio::config 'ha_ingress_role' 'everything')" in
     *) export HA_INGRESS_ROLLE=alles ;;
 esac
 
+# The pictures of the apps on an Apple TV come from Apple. Hus only asks there if
+# somebody wants that, otherwise it shows the names.
+if bashio::config.true 'app_pictures'; then
+    export APP_BILDER=an
+else
+    export APP_BILDER=aus
+fi
+
 # Household name (optional).
 if bashio::config.has_value 'household_name'; then
     HAUSHALT_NAME="$(bashio::config 'household_name')"

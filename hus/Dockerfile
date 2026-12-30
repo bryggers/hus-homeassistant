@@ -38,6 +38,8 @@ COPY --from=hus --chown=hus:hus /app/drizzle ./drizzle
 COPY --from=hus --chown=hus:hus /app/package.json ./package.json
 COPY --from=hus --chown=hus:hus /app/src/lib/server/db/migrate.ts ./src/lib/server/db/migrate.ts
 
+COPY LICENSE /usr/share/hus/LICENSE
+
 # Bundle the Home Assistant custom integration from this repository for optional installation.
 COPY custom_components/hus /usr/share/hus/custom_components/hus
 

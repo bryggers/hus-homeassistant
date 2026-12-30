@@ -12,6 +12,11 @@ configuration:
     description: >-
       „everything“ (Standard) oder „child“, also nur Licht, Rollläden und Szenen.
       In Hus lässt sich das für jede Person ändern.
+  app_pictures:
+    name: Bilder der Apps vom Apple TV
+    description: >-
+      Für die Fernbedienung holt Hus sie bei Apple, jedes einmal. Hinaus geht dabei nur, um welche Apps es geht.
+      Ausgeschaltet stehen dort ihre Namen. Die Bilder gehören den Anbietern der Apps.
   origin:
     name: Öffentliche Adresse
     description: >-

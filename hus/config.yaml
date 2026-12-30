@@ -32,12 +32,14 @@ options:
   household_name: ""
   ha_ingress_registration: all
   ha_ingress_role: everything
+  app_pictures: false
   install_integration: true
   log_level: info
 schema:
   household_name: str?
   ha_ingress_registration: list(all|invited)
   ha_ingress_role: list(everything|child)
+  app_pictures: bool
   origin: url?
   vapid_subject: str?
   victoriametrics_url: url?

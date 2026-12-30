@@ -267,6 +267,12 @@ def test_public_address(app: App, origin: str, expected: str | None, header: str
     assert "geheim" not in app.output
 
 
+def test_pictures_of_apps(app: App) -> None:
+    """Test Hus only asks Apple for them if somebody wants that, whatever its own default is."""
+    assert app.start_hus()["APP_BILDER"] == "aus"
+    assert app.start_hus(app_pictures=True)["APP_BILDER"] == "an"
+
+
 def test_curves_from_victoriametrics(app: App) -> None:
     """Test Hus reads old values where the household keeps them, or does without."""
     address = "http://anna:geheim@victoria.example.net:8428"

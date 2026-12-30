@@ -213,15 +213,15 @@ actions:
 - **"Hus did not reach Home Assistant at this address"**: The address has to work from the Hus server, not from your browser. If Hus runs in a container, `localhost` and names ending in `.local` do not work there.
 - **"Hus is not connected to Home Assistant"**: Open **Configure**. If the connection is broken, it is offered again. If Hus says that it already has access, somebody has entered that in Hus. Disconnect it there first.
 - **"The API key of Hus may only read"**: Create a key for **schalten und lesen** (switch and read) in Hus, and enter it under **Reconfigure**.
-- **"Das geht nur in Hus selbst, mit Face ID"** (only in Hus itself, with Face ID): If it is about a routine that locks up but opens nothing, turn off **Nur mit Face ID** for it under **Einstellungen › Abläufe**.
+- **"Das geht nur in Hus selbst ..."** (only in Hus itself): If it is about a routine that locks up but opens nothing, turn off **Nur mit Face ID** for it under **Einstellungen › Abläufe**.
 - **Something open is unknown**: Look at the attribute `not_reporting`. It can be an empty battery, or a gate that only takes commands and never says whether it is closed.
 - **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Hus may be holding back the event stream (`/api/v1/ereignisse`).
 
-For a bug report, download the diagnostics from the menu of the integration. They contain numbers and versions, but no keys and no names of people, devices, rooms, or routines.
+For a bug report, download the diagnostics from the menu of the integration. They contain numbers and versions, but no keys, no addresses, and no names of people, devices, rooms, or routines.
 
 ### Known limitations
 
-- Unlocking and opening a gate is not possible through this integration. Hus asks for Face ID for that. The same goes for a scene that contains a lock or a gate, and for whatever is set to **Nur mit Face ID** (only with Face ID) in Hus, even behind a routine.
+- Unlocking and opening a gate is not possible through this integration. Hus asks for Face ID for that. The same goes for a scene that contains a lock or a gate, and for whatever is set to **Nur mit Face ID** (only with Face ID, or what your device calls it) in Hus, even behind a routine.
 - Routines are created in Hus. If the script behind one has to do with a lock, a gate, or an alarm panel, it is set to **Nur mit Face ID** by itself, because Hus cannot see whether the script opens something.
 - Hus only watches over what it shows. A window that is hidden there does not count.
 - What happens while the live connection is interrupted does not appear as an event afterwards.
@@ -263,3 +263,5 @@ Aufschließen und das Tor öffnen gehen nur in Hus selbst, mit Face ID.
 ## License
 
 AGPL-3.0-or-later, see [LICENSE](LICENSE). Parts of the integration come from [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant) and [styr-homeassistant](https://github.com/sty-re/styr-homeassistant), under the same license.
+
+Hus is not affiliated with Apple or with the Open Home Foundation, the home of Home Assistant. Apple TV, Face ID, and Touch ID are trademarks of Apple Inc.

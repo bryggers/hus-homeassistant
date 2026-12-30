@@ -25,13 +25,13 @@ A script in Home Assistant can stop halfway without anyone noticing. As a routin
 
 Create one under **Einstellungen > Abläufe**: choose the script or scene, and add what should be true afterwards.
 
-If the script has to do with a lock, a gate, or an alarm panel, the routine asks for Face ID, and automations cannot start it. If it only locks up, turn off **Nur mit Face ID** (only with Face ID) there.
+If the script has to do with a lock, a gate, or an alarm panel, the routine asks for Face ID, and automations cannot start it. If it only locks up, turn off **Nur mit Face ID** (only with Face ID, or what your device calls it) there.
 
 ## Locks and garage doors
 
 Hus closes and locks with a tap. To unlock a door or open the garage, it asks for Face ID, Touch ID, or another passkey, and the same goes for scenes and groups that contain a lock, a gate, or an alarm panel. Browsers only offer passkeys over HTTPS, and apps such as the one for Home Assistant often do not offer them at all. In that case, open Hus directly, see below.
 
-Hus does not know what a script or a switch does, at most the name gives it away. If one of them opens a door, make sure that **Nur mit Face ID** (only with Face ID) is on for it: open **Einstellungen** and pick its room.
+Hus does not know what a script or a switch does, at most the name gives it away. If one of them opens a door, make sure that **Nur mit Face ID** is on for it: open **Einstellungen** and pick its room.
 
 If you do not want Hus to open anything, turn it off under **Einstellungen > Technik**.
 
@@ -74,6 +74,7 @@ Home Assistant hides options without a value until you turn on **Show unused opt
 | `household_name` | | Shown in Home Assistant |
 | `ha_ingress_registration` | `all` | `all`: everyone with a Home Assistant account who may control something there. `invited`: only the first person, everyone else has to be let in under **Einstellungen > Personen** |
 | `ha_ingress_role` | `everything` | What new people may do. `child`: lights, covers, and scenes |
+| `app_pictures` | `false` | Shows the pictures of the apps on an Apple TV in the remote. Hus gets them from Apple (`itunes.apple.com`, `apps.apple.com`, `mzstatic.com`), each of them once, and only sends which apps it is about. Without this, the remote shows their names. The pictures belong to the publishers of the apps |
 | `origin` | | Public address for direct access, for example `https://hus.example.com` |
 | `vapid_subject` | | Contact for Apple, Google, and Mozilla, who deliver the notifications: an email address or an https address. Without it, they get `https://github.com/bryggers/hus` |
 | `victoriametrics_url` | | Address of your VictoriaMetrics, if Home Assistant writes to it with the InfluxDB integration. If it asks for a password: `http://name:password@192.168.1.20:8428`. Power curves and earlier runs of the washing machine then come from there. Without it, Hus reads them from Home Assistant, which keeps ten days |
@@ -85,7 +86,6 @@ Some things have no option on purpose:
 - **Home Assistant:** The connection comes from the Supervisor.
 - **Time zone:** It is the one of Home Assistant. If you change it there, restart the app.
 - **OpenID Connect, passwords, and what Hus may switch:** You find these in Hus under **Einstellungen > Technik**.
-- **Pictures of the apps on an Apple TV:** Hus asks Apple for each of them once, and only names the app.
 - **A screen on the wall** (`/wand`) that signs in by itself, and sending metrics to another server, need [Hus on a server of your own](https://github.com/bryggers/hus/blob/main/docs/installation.md) (in German). Prometheus can read the numbers here as well: at the public address under `/metrics`, with a key from **Einstellungen > Technik**.
 
 If you changed something in `/config/custom_components/hus`, back it up and turn off `install_integration` before you start the app. It replaces an older version of the integration, including your changes. A folder it cannot identify stays as it is.
@@ -101,7 +101,7 @@ If you get a Docker server later, a Home Assistant backup is enough to [move Hus
 - **A room or device is missing:** Hus shows areas with at least one device it can use. Open **Einstellungen** and pick the room, switches and scripts are hidden there at first.
 - **The integration is not discovered:** Restart Home Assistant once after the first start of the app. The log of the app says whether the integration was copied. If the log says that discovery failed, restart the app as well.
 - **Someone sees "Noch kein Zugang":** Let the person in under **Einstellungen > Personen**. People who may only watch in Home Assistant cannot use Hus.
-- **"Hier geht kein Face ID":** Open Hus directly over HTTPS.
+- **Hus says that Face ID does not work ("Hier geht kein ..."):** Open Hus directly over HTTPS.
 - **The device with your passkey is gone:** Somebody else resets it under **Einstellungen > Personen**. If you are on your own, invite yourself a second account from the sidebar, and do it with that one.
 - **The app does not start after a power failure:** On a slow SD card, its database can need several minutes to recover. The app waits up to ten.
 - **The app does not start after a restore:** The log says "The backup could not be loaded". Restore another backup of the app.
