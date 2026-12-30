@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from typing import Any
 
 import pytest
@@ -151,9 +152,12 @@ def app(tmp_path: Path) -> App:
 def test_versions_agree() -> None:
     """Test the app, the image of Hus in it, and the integration are of the same version.
 
-    A fourth number is an update of the app itself on top of the same Hus.
+    A fourth number is an update of the app itself on top of the same Hus. If the
+    integration has changed as well, it needs that number too: The app only copies one
+    that is newer than the one that is installed.
     """
-    version: str = yaml.safe_load((REPO / "hus/config.yaml").read_text())["version"]
+    config = yaml.safe_load((REPO / "hus/config.yaml").read_text(encoding="utf-8"))
+    version: str = config["version"]
     hus = ".".join(version.split(".")[:3])
     dockerfile = (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
     assert re.findall(r"^ARG HUS_IMAGE=(.*)$", dockerfile, re.MULTILINE) == [
@@ -161,10 +165,55 @@ def test_versions_agree() -> None:
     ]
     assert re.findall(r"^ARG BUILD_VERSION=(.*)$", dockerfile, re.MULTILINE) == [version]
     manifest = json.loads((REPO / "custom_components/hus/manifest.json").read_text())
-    assert manifest["version"] == hus
-    assert f'\nversion = "{hus}"\n' in (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    assert manifest["version"] in (hus, version)
+    project = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'\nversion = "{manifest["version"]}"\n' in project
     changelog = (REPO / "hus/CHANGELOG.md").read_text(encoding="utf-8")
     assert re.findall(r"^## (.*)$", changelog, re.MULTILINE)[0] == version
+
+
+@pytest.mark.parametrize("version", ["0.12.0", "0.12.0.1"])
+def test_image_of_hus_the_workflow_takes(tmp_path: Path, version: str) -> None:
+    """Test the workflow, which overrides the image in the Dockerfile, takes the same one."""
+    workflow = yaml.safe_load(
+        (REPO / ".github/workflows/build-app.yaml").read_text(encoding="utf-8")
+    )
+    [step] = [step for step in workflow["jobs"]["prepare"]["steps"] if step.get("id") == "meta"]
+    (tmp_path / "hus").mkdir()
+    (tmp_path / "hus/config.yaml").write_text(f'version: "{version}"\n', encoding="utf-8")
+    subprocess.run(  # noqa: S603
+        ["/bin/bash", "-euc", re.sub(r"\$\{\{.*?\}\}", "", step["run"])],
+        cwd=tmp_path,
+        env={
+            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+        },
+        check=True,
+    )
+    output = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
+    assert f"version={version}" in output
+    assert "hus_image=ghcr.io/bryggers/hus:0.12.0" in output
+
+
+def test_home_assistant_the_app_needs() -> None:
+    """Test the app, the Marketplace, and the README ask for the same Home Assistant."""
+    minimum = json.loads((REPO / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
+    config = yaml.safe_load((REPO / "hus/config.yaml").read_text(encoding="utf-8"))
+    assert config["homeassistant"] == minimum
+    month = ".".join(minimum.split(".")[:2])
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert f"\n- Home Assistant {month} or newer\n" in readme
+
+
+def test_image_of_the_app() -> None:
+    """Test the image waits as long as its scripts do, and brings the license along."""
+    dockerfile = (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
+    grace = re.search(r"--start-period=(\d+)m ", dockerfile)
+    waiting = re.search(r"\$\(seq 1 (\d+)\)", (ROOTFS / INIT_DATABASE).read_text(encoding="utf-8"))
+    assert grace is not None
+    assert waiting is not None
+    assert int(grace[1]) * 60 >= int(waiting[1])
+    assert "\nCOPY LICENSE /usr/share/hus/LICENSE\n" in dockerfile
 
 
 def test_options_are_described() -> None:
@@ -255,6 +304,7 @@ def test_contact_for_notifications(app: App, contact: str, expected: str) -> Non
         ("https://ha.example.net/app/abc_hus", None, None),
         ("https://ha.example.net/5b9ec76c_hus/ingress", None, None),
         ("ftp://hus.example.net", None, None),
+        ("http://192.168.1.20:0", None, None),
     ],
 )
 def test_public_address(app: App, origin: str, expected: str | None, header: str | None) -> None:
@@ -372,14 +422,19 @@ def test_a_backup_that_does_not_load_completely(app: App) -> None:
 
 def test_integration_is_installed_and_updated(app: App) -> None:
     """Test the integration is copied if it is missing or older, and never over a newer one."""
+    bundled = app.root / "usr/share/hus/custom_components/hus/manifest.json"
     target = app.root / "config/custom_components/hus"
     assert app.run(INSTALL) == 0
     version = json.loads((target / "manifest.json").read_text())["version"]
-    for installed, expected in (("0.0.9", version), (version, version), ("99.0.0", "99.0.0")):
-        app.write(
-            "config/custom_components/hus/manifest.json",
-            json.dumps({"domain": "hus", "version": installed}),
-        )
+    # The last one is an update of the app itself
+    for brought, installed, expected in (
+        (version, "0.0.9", version),
+        (version, version, version),
+        (version, "99.0.0", "99.0.0"),
+        (f"{version}.1", version, f"{version}.1"),
+    ):
+        for path, number in ((bundled, brought), (target / "manifest.json", installed)):
+            path.write_text(json.dumps({"domain": "hus", "version": number}), encoding="utf-8")
         assert app.run(INSTALL) == 0
         assert json.loads((target / "manifest.json").read_text())["version"] == expected
     assert [path.name for path in target.parent.iterdir()] == ["hus"]
@@ -399,7 +454,8 @@ def test_an_unknown_folder_stays_as_it_is(app: App, manifest: str | None) -> Non
 
 def test_hus_starts_without_the_integration(app: App) -> None:
     """Test a full disk or a broken folder costs the integration, not the whole app."""
-    app.write("bin/cp", "#!/bin/bash\nexit 1\n").chmod(0o755)
+    half = 'mkdir "${@: -1}" && touch "${@: -1}/manifest.json"; exit 1'
+    app.write("bin/cp", f"#!/bin/bash\n{half}\n").chmod(0o755)
     assert app.run(INIT_HUS) == 0, app.output
     assert "warning: Could not install the integration" in app.output
     assert not list((app.root / "config/custom_components").iterdir())
@@ -413,6 +469,8 @@ def test_discovery_is_announced(app: App) -> None:
     assert len(attempts) == 3
     assert "warning: Failed to publish Supervisor discovery" in app.output
     assert "hus_key" not in app.output
+    # Whoever takes the call but never answers must not hold up the rest
+    assert all("--max-time" in line for line in app.read("curl").splitlines())
     payload = re.search(r"-d (\{.*\}) ", attempts[0])
     assert payload is not None
     assert json.loads(payload[1]) == {
