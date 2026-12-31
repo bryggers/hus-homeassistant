@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+
+- Link a contact sensor to your garage door so Hus can tell when you close it with the remote. If the motor cannot report its position, closing the door still requires a passkey.
+- Choose the type of window covering in Hus or switch back to automatic detection. A linked door stays linked.
+- The Hus integration adds a finish time sensor for each washing machine, dryer and dishwasher. Use it in dashboards and automations or expose it to Assist and ask “When will the washing machine finish?”
+
 ## 0.23.0
 
 - When you open Hus at its own HTTPS address and the server is unreachable, the app shows “Keine Verbindung” and retries automatically. This applies to direct access only.
