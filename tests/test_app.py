@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from typing import Any
@@ -357,6 +358,34 @@ def test_options_are_not_logged(app: App) -> None:
     assert app.read("log_level").strip() == "debug"
     app.start_hus(log_level="warning")
     assert app.read("log_level").strip() == "warning"
+
+
+def test_supervisor_socket_without_token(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The socket identifies the app, including for Core and discovery."""
+    monkeypatch.chdir(app.root)
+    app.supervisor = {"SUPERVISOR_SOCKET": "supervisor.sock"}
+    app.write("data/secrets/discovery_api_key", "hus_key")
+    app.write("answers/discovery", '{"data": {"uuid": "1234"}}')
+    with socket.socket(socket.AF_UNIX) as supervisor:
+        supervisor.bind("supervisor.sock")
+        environment = app.start_hus()
+        assert environment["HA_APP_SLUG"] == "abc_hus"
+        assert environment["HA_SOCKET"] == str(app.root / "run/hus-supervisor/api.sock")
+        assert "HA_TOKEN" not in environment
+        assert app.run(DISCOVERY) == 0, app.output
+        calls = app.read("curl").splitlines()
+        assert calls[-1].endswith("/discovery")
+        for line in calls:
+            assert ("--unix-socket supervisor.sock" in line) == ("/gesundheit" not in line)
+            assert "Authorization:" not in line
+
+
+def test_supervisor_without_socket(app: App) -> None:
+    """An older Supervisor or a missing socket needs the token over TCP."""
+    app.supervisor["SUPERVISOR_SOCKET"] = "missing.sock"
+    assert app.start_hus()["HA_TOKEN"] == "token"
+    assert "Authorization: Bearer token" in app.read("curl")
+    assert "--unix-socket" not in app.read("curl")
 
 
 def test_supervisor_does_not_answer(app: App) -> None:

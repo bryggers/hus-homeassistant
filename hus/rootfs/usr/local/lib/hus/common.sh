@@ -13,13 +13,28 @@ hus_set_log_level() {
     bashio::log.level "${level}"
 }
 
+# The socket identifies the app. Older Supervisors only accept a token over TCP.
+hus_socket="${SUPERVISOR_SOCKET:-/run/supervisor/api/supervisor.sock}"
+hus_has_supervisor() {
+    [[ -S "${hus_socket}" || -n "${SUPERVISOR_TOKEN:-}" ]]
+}
+
+hus_supervisor() {
+    local path="$1"
+    shift
+    if [[ -S "${hus_socket}" ]]; then
+        curl --unix-socket "${hus_socket}" "$@" "http://supervisor${path}"
+    elif [[ -n "${SUPERVISOR_TOKEN:-}" ]]; then
+        curl -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" "$@" "${SUPERVISOR_API:-http://supervisor}${path}"
+    else
+        return 1
+    fi
+}
+
 # Prints a field of this app as the Supervisor sees it, for example "slug" or
 # "hostname". Prints nothing if there is no Supervisor to ask.
 hus_self_info() {
-    [[ -n "${SUPERVISOR_TOKEN:-}" ]] || return 0
-    curl --fail --silent --max-time 10 \
-        -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
-        "${SUPERVISOR_API:-http://supervisor}/addons/self/info" 2>/dev/null \
+    hus_supervisor /addons/self/info --fail --silent --max-time 10 2>/dev/null \
         | jq -r --arg field "$1" '.data[$field] | strings | select(length > 0)' 2>/dev/null || true
 }
 

@@ -105,8 +105,11 @@ if bashio::config.has_value 'household_name'; then
 fi
 
 # Home Assistant itself, through the Supervisor: Hus knows and controls the home
-# without any setup. The token is new on every start.
-if [[ -n "${SUPERVISOR_TOKEN:-}" ]]; then
+# without any setup. Keep the same /core routes on both transports.
+if [[ -S "${hus_socket}" ]]; then
+    export HA_SOCKET=/run/hus-supervisor/api.sock
+    export HA_URL=http://supervisor/core
+elif [[ -n "${SUPERVISOR_TOKEN:-}" ]]; then
     export HA_URL="${SUPERVISOR_API:-http://supervisor}/core"
     export HA_TOKEN="${SUPERVISOR_TOKEN}"
 fi
@@ -115,10 +118,11 @@ fi
 # provides the connection, so a Supervisor that is slow to start must not cost it:
 # The hostname is the slug with hyphens.
 HA_APP_SLUG="$(hus_self_info slug)"
-if [[ -z "${HA_APP_SLUG}" && -n "${SUPERVISOR_TOKEN:-}" ]]; then
+if [[ -z "${HA_APP_SLUG}" ]] && hus_has_supervisor; then
     HA_APP_SLUG="$(hostname | tr - _)"
 fi
 export HA_APP_SLUG
+unset SUPERVISOR_TOKEN HASSIO_TOKEN
 
 # Power curves and earlier runs of a machine from VictoriaMetrics (optional). Hus does
 # not start with an address it cannot read, so this asks for the same. Never print the

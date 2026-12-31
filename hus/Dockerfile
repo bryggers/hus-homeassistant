@@ -58,6 +58,7 @@ RUN chmod 0755 \
         /etc/s6-overlay/scripts/discovery.sh \
         /etc/s6-overlay/s6-rc.d/postgres/run \
         /etc/s6-overlay/s6-rc.d/postgres/finish \
+        /etc/s6-overlay/s6-rc.d/supervisor/run \
         /etc/s6-overlay/s6-rc.d/hus/run \
         /etc/s6-overlay/s6-rc.d/hus/finish
 

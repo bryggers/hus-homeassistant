@@ -1,0 +1,17 @@
+#!/command/with-contenv bashio
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /usr/local/lib/hus/common.sh
+
+if [[ ! -S "${hus_socket}" && -z "${SUPERVISOR_SOCKET:-}" ]]; then
+    exec s6-pause
+fi
+
+# Supervisor mounts its socket read-only, owned by root with mode 0600.
+# The setgid directory gives only Hus access to the local end of the relay.
+mkdir -p /run/hus-supervisor
+chown root:hus /run/hus-supervisor
+chmod 2750 /run/hus-supervisor
+exec s6-ipcserver -a 0660 /run/hus-supervisor/api.sock \
+    s6-ipcclient "${hus_socket}" s6-ioconnect

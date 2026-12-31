@@ -7,8 +7,8 @@ set -euo pipefail
 source /usr/local/lib/hus/common.sh
 hus_set_log_level
 
-if [[ -z "${SUPERVISOR_TOKEN:-}" ]]; then
-    bashio::log.info "SUPERVISOR_TOKEN is not set; skipping Supervisor discovery."
+if ! hus_has_supervisor; then
+    bashio::log.info "No Supervisor socket or token; skipping Supervisor discovery."
     exit 0
 fi
 
@@ -34,7 +34,6 @@ if [[ "${healthy}" -ne 1 ]]; then
     exit 0
 fi
 
-SUPERVISOR_API="${SUPERVISOR_API:-http://supervisor}"
 api_key="$(tr -d '\r\n' < "${KEY_FILE}")"
 
 app_host="$(hus_self_info hostname)"
@@ -53,11 +52,9 @@ payload="$(jq -nc \
 # A cold Supervisor can be temporarily unavailable. Repeating the same
 # discovery message is idempotent. Keep this optional oneshot bounded.
 for attempt in 1 2 3; do
-    if response="$(curl --fail --silent --max-time 5 \
-        -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
+    if response="$(hus_supervisor /discovery --fail --silent --max-time 5 \
         -H "Content-Type: application/json" \
-        -d "${payload}" \
-        "${SUPERVISOR_API}/discovery")" &&
+        -d "${payload}")" &&
         uuid="$(jq -er '.data.uuid | strings | select(length > 0)' <<< "${response}" 2>/dev/null)"; then
         bashio::log.info "Published Supervisor discovery for service 'hus' (host=${app_host}, port=3000, uuid=${uuid})."
         exit 0
