@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1
+
+- The first steps list shows which floor to review next. Tap it to open that floor plan.
+- If a room has no floor, Hus shows you how to assign one.
+- The account form now asks for your name and username without suggesting someone else’s name.
+
 ## 0.20.0
 
 First published version of Hus as a Home Assistant app.
