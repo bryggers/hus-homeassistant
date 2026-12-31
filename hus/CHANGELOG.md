@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+
+Under “Einstellungen › Bildschirme”, you can now set up the wall display.
+
+- Choose sensors for your car’s fuel or battery level, range and optional fuel price.
+- Choose the sensor or switch that tells Hus when the bins are out. The reminder then disappears.
+- Choose whose photo and location appear while they’re away. You can crop photos and rename places. No one is shown by default.
+
 ## 0.25.0
 
 In “Einstellungen › Klingel und Kamera”, you can now set up your doorbell and front door contact, link each camera to its person sensor and choose where parcels are left. You no longer need a configuration file for these settings.
