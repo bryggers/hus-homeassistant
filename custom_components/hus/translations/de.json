@@ -15,7 +15,7 @@
       },
       "hassio_confirm": {
         "title": "Hus-App gefunden",
-        "description": "Möchtest du {name} unter {url} einrichten?"
+        "description": "Möchtest du {name} unter {url} einrichten?\n\nHast du die App neu installiert und willst deine Entitäten behalten, spiel zuerst ein Backup der App zurück. Sonst bekommst du einen zweiten Eintrag."
       },
       "connect": {
         "title": "Hus mit Home Assistant verbinden",

@@ -20,6 +20,12 @@ If you manage the integration with the Marketplace, turn off `install_integratio
 
 An update of the app can bring a new version of the integration. Restart Home Assistant once afterward. Until then it keeps using the old one. The log of the app says whether the integration was replaced.
 
+### Reinstalling the app
+
+If you want to keep your household and its entities, restore the Hus app from a Home Assistant backup before confirming discovery. This replaces the data in the new installation. Give the old entry a moment to reconnect.
+
+A fresh installation has its own identity. If the old entry is still under **Settings > Devices & services > Hus**, confirming the new installation adds a second one. To keep the new household, check which entry responds when you switch a light. The old one may ask you to sign in again or show unavailable entities. Update automations, scripts, and dashboards to use the new entities before you delete the old entry from its menu. Two entries can also belong to separate households.
+
 ## Routines
 
 A script in Home Assistant can stop halfway without anyone noticing. As a routine, Hus looks at the real states afterwards and says what did not work, for example that the garage door is still open. It does so no matter who started the script.

@@ -15,7 +15,7 @@
       },
       "hassio_confirm": {
         "title": "Hus app found",
-        "description": "Do you want to set up {name} at {url}?"
+        "description": "Do you want to set up {name} at {url}?\n\nIf you reinstalled the app and want to keep your old entities, restore the app from a backup first. Otherwise you get a second entry."
       },
       "connect": {
         "title": "Connect Hus to Home Assistant",
