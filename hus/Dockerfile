@@ -32,10 +32,19 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
+COPY --from=hus --chown=hus:hus /app/package.json ./package.json
+# The fourth number is an update of the Home Assistant app alone.
+RUN node <<'JS'
+const expected = process.env.BUILD_VERSION.split(".").slice(0, 3).join(".");
+const { version } = require("./package.json");
+if (version !== expected) {
+    throw new Error(`Expected Hus ${expected}, found ${version}. Check HUS_IMAGE.`);
+}
+JS
+
 COPY --from=hus --chown=hus:hus /app/build ./build
 COPY --from=hus --chown=hus:hus /app/node_modules ./node_modules
 COPY --from=hus --chown=hus:hus /app/drizzle ./drizzle
-COPY --from=hus --chown=hus:hus /app/package.json ./package.json
 COPY --from=hus --chown=hus:hus /app/src/lib/server/db/migrate.ts ./src/lib/server/db/migrate.ts
 
 # The licenses of everything that is bundled in Hus, and of this app

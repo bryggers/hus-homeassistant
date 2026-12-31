@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       hus_image:
-        description: "Upstream Hus image reference (defaults to ghcr.io/bryggers/hus:<first three numbers of the app version>)"
+        description: "Hus image (default ghcr.io/bryggers/hus:<first three numbers of the app version>). The server version must match those three numbers."
         required: false
         default: ""
       push:

@@ -197,6 +197,32 @@ def test_image_of_hus_the_workflow_takes(tmp_path: Path, version: str) -> None:
     assert "hus_image=ghcr.io/bryggers/hus:0.12.0" in output
 
 
+@pytest.mark.parametrize(
+    ("app_version", "server_version", "matches"),
+    [("0.12.0", "0.12.0", True), ("0.12.0.1", "0.12.0", True), ("0.12.0", "0.15.0", False)],
+)
+def test_bundled_server_version(
+    tmp_path: Path, app_version: str, server_version: str, matches: bool
+) -> None:
+    """Run the build check with the package copied from the server image."""
+    dockerfile = (REPO / "hus/Dockerfile").read_text(encoding="utf-8")
+    [check] = re.findall(r"^RUN node <<'JS'\n(.*?)^JS$", dockerfile, re.MULTILINE | re.DOTALL)
+    (tmp_path / "package.json").write_text(json.dumps({"version": server_version}))
+    result = subprocess.run(
+        ["node"],  # noqa: S607
+        cwd=tmp_path,
+        env={**os.environ, "BUILD_VERSION": app_version},
+        input=check,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is matches
+    if not matches:
+        assert server_version in result.stderr
+        assert app_version in result.stderr
+
+
 def test_home_assistant_the_app_needs() -> None:
     """Test the app, the Marketplace, and the README ask for the same Home Assistant."""
     minimum = json.loads((REPO / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
