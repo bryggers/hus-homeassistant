@@ -64,6 +64,12 @@ A passkey belongs to the address at which you created it. The page in the sideba
 
 Hus controls your home. Do not make it available on the open internet, a VPN is enough.
 
+### Wall tablet
+
+Set up direct access as described above. In Hus, check that **Einstellungen > Technik > Mit Passwort** is on. Under **Einstellungen > Personen**, choose **Bildschirm an der Wand** and confirm the invitation.
+
+Open the link on the tablet in a browser where nobody else is signed in. It works once and expires after seven days. Give the tablet its own username and password. Hus opens the wall view at `/wand`. The tablet cannot control devices. If the session expires, sign in again with the tablet’s account.
+
 ### Notifications
 
 Hus sends one when the dishwasher, the washing machine, or the dryer is done, and when a door or window opens while nobody is at home. You add a machine under **Einstellungen > Konto > Maschine hinzufügen**. Hus goes by a plug that measures its power, or by what the machine itself tells Home Assistant. For doors and windows, Home Assistant has to know where the persons are.

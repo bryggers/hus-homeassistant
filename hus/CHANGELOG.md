@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+- Group lights in a room and dim them together or individually. You can also give several lamps a single control.
+- Sort rooms on each floor and devices within a group. Pick a device icon or let Hus choose one.
+- Set up a wall tablet with its own local password. It can only show the wall view and cannot control devices. When using the Home Assistant sidebar, set the app’s `origin` option so the tablet can open the invitation directly.
+
 ## 0.21.0
 
 - During setup, pair each shutter with the door behind it. Hus keeps the shutter up while the door is open.
