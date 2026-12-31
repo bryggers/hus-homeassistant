@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1
+
+- When smoke alarms sound in several rooms, Hus shows “Rauchalarm, Ort unbekannt” on “Jetzt” and on the wall display. “Jetzt” lists the rooms where alarms are sounding. If one detector senses smoke and the others only relay the alarm, Hus shows the room where smoke was detected.
+- On “Jetzt”, tap a switch name to see its history, even if the switch has no room. Use the switch on the right to turn it on or off. Children cannot open the history.
+- Doors that open outwards stay fully visible at the edges of the floor plan.
+
 ## 0.22.0
 
 - Group lights in a room and dim them together or individually. You can also give several lamps a single control.
