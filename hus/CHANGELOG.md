@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0
+
+- During setup, pair each shutter with the door behind it. Hus keeps the shutter up while the door is open.
+- Hus warns you after three days without a report from a door or window sensor if Home Assistant provides a timestamp. You can change the interval or turn off the warning for each sensor.
+- Hus recognizes common names for gates and door openers in nine more languages. Gates such as “Portail” and “Garageport” stay out of shutter controls and require approval to open.
+
 ## 0.20.1
 
 - The first steps list shows which floor to review next. Tap it to open that floor plan.
