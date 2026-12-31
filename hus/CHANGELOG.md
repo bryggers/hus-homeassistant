@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- When you open Hus at its own HTTPS address and the server is unreachable, the app shows “Keine Verbindung” and retries automatically. This applies to direct access only.
+- Rooms and the floor plan distinguish curtains, Venetian blinds and pleated shades. Drag a curtain sideways to open or close it. Hus keeps it from closing while the linked door is open.
+- You can control two TVs in the same room separately. Hus groups entries only if they share a device ID in Home Assistant.
+
 ## 0.22.1
 
 - When smoke alarms sound in several rooms, Hus shows “Rauchalarm, Ort unbekannt” on “Jetzt” and on the wall display. “Jetzt” lists the rooms where alarms are sounding. If one detector senses smoke and the others only relay the alarm, Hus shows the room where smoke was detected.
