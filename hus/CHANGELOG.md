@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.0
+
+In “Einstellungen › Klingel und Kamera”, you can now set up your doorbell and front door contact, link each camera to its person sensor and choose where parcels are left. You no longer need a configuration file for these settings.
+
 ## 0.24.0
 
 - Link a contact sensor to your garage door so Hus can tell when you close it with the remote. If the motor cannot report its position, closing the door still requires a passkey.
