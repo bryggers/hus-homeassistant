@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0
+## 0.20.0
 
 First published version of Hus as a Home Assistant app.
 
