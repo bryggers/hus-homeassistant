@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0
+
+Under “Einstellungen › Maschinen”, you can now add, edit and remove household appliances.
+
+- Choose the status sensor, a power meter or both for a washing machine, dryer or dishwasher. If the appliance reports a finish time, Hus uses it in place of its estimate.
+- Replace a power meter without losing notification preferences or routine checks.
+- Set up an oven, steam oven, coffee machine, garden pump or uninterruptible power supply directly in Hus.
+
 ## 0.26.0
 
 Under “Einstellungen › Bildschirme”, you can now set up the wall display.
