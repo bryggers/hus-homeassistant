@@ -103,11 +103,13 @@ If you changed something in `/config/custom_components/hus`, back it up and turn
 
 ## Backup
 
-The app is part of every Home Assistant backup. Before each one, it writes a consistent copy of its database, and after a restore it loads that copy on the next start. The database it replaces is kept until the app has started once more. If a backup breaks off halfway, the copy stays behind, but the app notices that it is outdated and leaves the database alone.
+Leave Hus running and select **Hus** under apps when you create a backup in Home Assistant. The running app writes a consistent copy of its database. When you restore the backup, Hus loads that copy on the next start and keeps the original database until it has started once more.
 
-After a restore, everybody signs in once more at the public address, and open invitations no longer work. Otherwise a phone that somebody has signed out since the backup would be back in. The page in the sidebar works as before. People, passwords, Face ID, and keys are those from the backup again: Whoever you have removed since has to be removed once more. If a device was lost, reset Face ID of its owner again under **Einstellungen > Personen**. That also ends its notifications.
+If Hus was stopped, the backup contains the database files but no dump. Start the app after restoring it. Hus recognizes the restore because Home Assistant leaves one of two marker files out of the backup. Older backups made while Hus was stopped have neither marker. **Restoring one of those can bring back signed-out devices, cancelled invitations, and password reset links.** Use a backup made while Hus was running if you have one.
 
-If you get a Docker server later, a Home Assistant backup is enough to [move Hus there](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German). From there into the app, only rooms, names, and routines go along, as a file under **Einstellungen > Technik**.
+After a restore from a running app or a stopped app with the marker, everybody signs in again at the public address. Open invitations and password reset links no longer work. The sidebar works as before. People, passwords, passkeys, and keys are those from the backup again. Remove anyone you have removed since. If a device was lost, reset its owner's passkeys again under **Einstellungen > Personen**. That also ends its notifications.
+
+Before you [move Hus to Docker](https://github.com/bryggers/hus/blob/main/docs/installation.md#von-der-app-in-home-assistant-nach-docker) (in German), download the decrypted backup. Open the file ending in `_hus.tar.gz` inside it and check for `data/backup/hus.dump`. If it is missing, make a new backup with Hus running and selected. From Docker into the app, only rooms, names, and routines go along, as a file under **Einstellungen > Technik**.
 
 ## Troubleshooting
 

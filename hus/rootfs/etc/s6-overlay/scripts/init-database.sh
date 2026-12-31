@@ -54,13 +54,19 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'hus')
 ALTER DATABASE hus OWNER TO hus;
 SQL
 
-# Restore from hot-backup dump if present (placed here by Home Assistant restore).
+# Restoring a backup must not let a lost phone back in.
+end_sessions() {
+    su-exec postgres psql --single-transaction -v ON_ERROR_STOP=1 -h /run/postgresql -U postgres -d hus -f - <<'SQL'
+DELETE FROM sitzung;
+DELETE FROM einladung WHERE eingeloest_am IS NULL;
+DELETE FROM passwort_link WHERE eingeloest_am IS NULL;
+SQL
+}
+
 if [[ -s "${DUMP_FILE}" ]]; then
     bashio::log.notice "Restoring Hus database from ${DUMP_FILE}..."
     # A dump somebody copied here by hand may belong to root
     chown postgres:postgres "${DUMP_FILE}"
-    # Everybody signs in again afterwards. Otherwise a phone that somebody has signed out
-    # since the backup would be back in, and an invitation taken back would work again.
     if ! su-exec postgres pg_restore \
         --single-transaction \
         --clean \
@@ -72,21 +78,33 @@ if [[ -s "${DUMP_FILE}" ]]; then
         -U postgres \
         -d hus \
         "${DUMP_FILE}" ||
-        ! su-exec postgres psql -v ON_ERROR_STOP=1 -h /run/postgresql -U postgres -d hus <<'SQL'
-DELETE FROM sitzung;
-DELETE FROM einladung WHERE eingeloest_am IS NULL;
-DELETE FROM passwort_link WHERE eingeloest_am IS NULL;
-SQL
+        ! end_sessions
     then
         bashio::log.fatal "The backup could not be loaded. The database that came with it is kept in ${PGDATA}.pre-restore, and the next start tries again. If that keeps failing, restore another backup of this app."
         exit 1
     fi
-    # In this order: Should the power fail in between, the next start sees that
-    # the database is newer than the dump and leaves it alone.
     mv -f "${BACKUP_DIR}/restoring" "${BACKUP_DIR}/restored"
     rm -f "${DUMP_FILE}" "${DUMP_FILE}.time"
     just_restored=1
     bashio::log.notice "Hus database restore completed successfully."
+elif [[ -e "${BACKUP_DIR}/hus-managed" && ! -e "${BACKUP_DIR}/hus-local" ]]; then
+    # A stopped app has no backup hook. Supervisor replaces /data and excludes hus-local.
+    if ! end_sessions; then
+        bashio::log.fatal "Could not end sessions after restoring a cold backup. Check the database error above and restart the app to retry."
+        exit 1
+    fi
+    bashio::log.notice "Restored cold backup. Ended sessions and revoked open invitations and password links."
+fi
+
+# On first start or upgrade neither marker exists. Persist the excluded one first:
+# a power cut between writes must never look like a restore.
+if [[ ! -e "${BACKUP_DIR}/hus-local" ]]; then
+    touch "${BACKUP_DIR}/hus-local"
+    sync
+fi
+if [[ ! -e "${BACKUP_DIR}/hus-managed" ]]; then
+    touch "${BACKUP_DIR}/hus-managed"
+    sync
 fi
 
 DATABASE_URL="$(hus_database_url)"

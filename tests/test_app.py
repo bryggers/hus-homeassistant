@@ -42,6 +42,7 @@ done
 COMMANDS = {
     "su-exec": 'shift; exec "$@"',
     "chown": ":",
+    "sync": ":",
     "sleep": 'echo "$1" >> "${ROOT}/slept"',
     # Nobody wants to wait for the real number of attempts
     "seq": 'echo "$*" > "${ROOT}/attempts"; echo 1 2 3',
@@ -384,11 +385,12 @@ def test_a_database_that_does_not_start(app: App) -> None:
     assert app.read("slept")
 
 
-def restore(app: App, **stand_ins: str) -> int:
+def restore(app: App, *, hot: bool = True, **stand_ins: str) -> int:
     """Start with a backup that was just restored, and note what happens to the database."""
     app.write("postgres-ready", "")
-    app.write("data/backup/hus.dump", "dump")
-    app.write("data/backup/restoring", "")
+    if hot:
+        app.write("data/backup/hus.dump", "dump")
+        app.write("data/backup/restoring", "")
     app.write("app/src/lib/server/db/migrate.ts", "")
     # Would need a real one
     app.write("usr/local/bin/hus-ensure-api-key.mjs", "")
@@ -397,6 +399,54 @@ def restore(app: App, **stand_ins: str) -> int:
     for name, body in commands.items():
         app.write(f"bin/{name}", f"#!/bin/bash\n{body}\n").chmod(0o755)
     return app.run(INIT_DATABASE)
+
+
+def cold_backup(app: App) -> None:
+    """Supervisor replaces the data directory, omitting files matching backup_exclude."""
+    config = yaml.safe_load((REPO / "hus/config.yaml").read_text(encoding="utf-8"))
+    data = app.root / "data"
+    for path in data.rglob("*"):
+        if path.is_file() and any(path.match(glob) for glob in config.get("backup_exclude", [])):
+            path.unlink()
+
+
+def test_restore_while_stopped(app: App) -> None:
+    """A cold restore invalidates access once, without reloading the database."""
+    assert app.run(INIT_HUS) == 0
+    assert restore(app, hot=False) == 0, app.output
+    cold_backup(app)
+    assert app.run(INIT_HUS) == 0
+    assert restore(app, hot=False) == 0, app.output
+    assert restore(app, hot=False) == 0, app.output
+    assert "pg_restore" not in app.read("database")
+    assert re.findall(r"^DELETE FROM (.*);$", app.read("database"), re.MULTILINE) == [
+        "sitzung",
+        "einladung WHERE eingeloest_am IS NULL",
+        "passwort_link WHERE eingeloest_am IS NULL",
+    ]
+
+
+def test_cold_restore_retries_after_failure(app: App) -> None:
+    """Never start Hus with the old sessions if cleanup failed."""
+    assert app.run(INIT_HUS) == 0
+    assert restore(app, hot=False) == 0
+    cold_backup(app)
+    assert restore(app, hot=False, psql='grep -q "DELETE FROM sitzung" && exit 3 || exit 0') == 1
+    assert restore(app, hot=False) == 0
+    assert "DELETE FROM sitzung" in app.read("database")
+
+
+def test_restart_or_update_keeps_access(app: App) -> None:
+    """An existing installation starts without markers. A power cut can leave a dump."""
+    app.write("data/postgres/PG_VERSION", "18")
+    app.write("data/postgres/postgresql.conf", "")
+    assert app.run(INIT_HUS) == 0
+    assert restore(app, hot=False) == 0
+    app.write("data/backup/hus.dump", "left behind")
+    assert app.run(INIT_HUS) == 0
+    assert restore(app, hot=False) == 0
+    assert "pg_restore" not in app.read("database")
+    assert "DELETE FROM" not in app.read("database")
 
 
 def test_nobody_comes_back_with_a_backup(app: App) -> None:
@@ -410,7 +460,11 @@ def test_nobody_comes_back_with_a_backup(app: App) -> None:
     ]
     # Until then, the next start has to load the backup once more
     assert restored.index("restoring") < restored.index("DELETE FROM sitzung")
-    assert sorted(path.name for path in (app.root / "data/backup").iterdir()) == ["restored"]
+    assert sorted(path.name for path in (app.root / "data/backup").iterdir()) == [
+        "hus-local",
+        "hus-managed",
+        "restored",
+    ]
 
 
 def test_a_backup_that_does_not_load_completely(app: App) -> None:

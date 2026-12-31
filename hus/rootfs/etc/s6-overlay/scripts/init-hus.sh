@@ -59,13 +59,13 @@ elif [[ -e "${BACKUP_DIR}/restoring" ]]; then
     rm -rf "${PGDATA}"
 elif [[ ! -f "${PGDATA}/PG_VERSION" ]]; then
     touch "${BACKUP_DIR}/restoring"
-elif hus_dump_is_from_restore "${DUMP_FILE}" "${PGDATA}"; then
+elif [[ ! -e "${BACKUP_DIR}/hus-local" ]] && hus_dump_is_from_restore "${DUMP_FILE}" "${PGDATA}"; then
     bashio::log.notice "Found a restored backup; preparing a clean PostgreSQL cluster for it..."
     rm -rf "${PGDATA}.pre-restore"
     mv "${PGDATA}" "${PGDATA}.pre-restore"
     touch "${BACKUP_DIR}/restoring"
 else
-    bashio::log.warning "Ignoring ${DUMP_FILE}: it is left over from a backup that broke off, and the database is newer. Kept as hus.dump.unused."
+    bashio::log.warning "Ignoring ${DUMP_FILE}: it is left over from a backup that broke off. Kept as hus.dump.unused."
     mv -f "${DUMP_FILE}" "${DUMP_FILE}.unused"
     rm -f "${DUMP_FILE}.time"
 fi

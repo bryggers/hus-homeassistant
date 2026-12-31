@@ -24,6 +24,8 @@ map:
   - type: homeassistant_config
     read_only: false
     path: /config
+backup_exclude:
+  - backup/hus-local
 backup_pre: /usr/local/bin/hus-backup-pre
 backup_post: /usr/local/bin/hus-backup-post
 timeout: 30
