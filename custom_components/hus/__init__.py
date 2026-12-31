@@ -52,8 +52,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HusConfigEntry) -> bool:
 
     @callback
     def _update_sentences() -> None:
-        """Keep the names of the routines in the sentences for Assist up to date."""
-        sentences.async_set_routines(entry.entry_id, coordinator.data.routines)
+        """Keep the names of routines and machines in the sentences for Assist up to date."""
+        sentences.async_set_names(
+            entry.entry_id, coordinator.data.routines, coordinator.data.house.maschinen
+        )
 
     for update in (_update_device, _update_sentences):
         update()

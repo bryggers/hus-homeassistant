@@ -4,7 +4,10 @@ Field names are those of the API, so ``to_dict`` returns what Hus sent.
 """
 
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from typing import Any
+
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CHECK_STUCK,
@@ -199,6 +202,40 @@ class HusCounts(HusModel):
 
 
 @dataclass(frozen=True, slots=True)
+class HusMachine(HusModel):
+    """A machine Hus can give a finish time for, even when idle."""
+
+    id: str
+    name: str
+    art: str
+    raum: str | None
+    laeuft: bool | None
+    fertig_um: str | None
+    ungefaehr: bool
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HusMachine:
+        """Parse one machine."""
+        return cls(
+            id=str(data["id"]),
+            name=str(data["name"]),
+            art=str(data["art"]),
+            raum=_str(data.get("raum")),
+            laeuft=_flag(data.get("laeuft")),
+            fertig_um=_str(data.get("fertig_um")),
+            ungefaehr=bool(data.get("ungefaehr")),
+        )
+
+    @property
+    def finish_time(self) -> datetime | None:
+        """Return only a timestamp with a known time zone for a running machine."""
+        if not self.laeuft or not self.fertig_um:
+            return None
+        moment = dt_util.parse_datetime(self.fertig_um)
+        return moment if moment and moment.tzinfo else None
+
+
+@dataclass(frozen=True, slots=True)
 class HusHouse(HusModel):
     """Response from GET /api/v1/haus.
 
@@ -215,6 +252,7 @@ class HusHouse(HusModel):
     stumm: list[HusSilentDevice]
     # Gates and locks that only listen, so nobody knows how they are. Since Hus 0.12
     ungewiss: list[HusSilentDevice]
+    maschinen: list[HusMachine]
     zahlen: HusCounts
 
     @classmethod
@@ -229,6 +267,7 @@ class HusHouse(HusModel):
             lichter=[HusLight.from_dict(item) for item in data["lichter"]],
             stumm=[HusSilentDevice.from_dict(item) for item in data["stumm"]],
             ungewiss=[HusSilentDevice.from_dict(item) for item in data.get("ungewiss") or []],
+            maschinen=[HusMachine.from_dict(item) for item in data.get("maschinen") or []],
             zahlen=HusCounts.from_dict(data["zahlen"]),
         )
 

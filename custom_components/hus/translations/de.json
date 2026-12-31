@@ -206,6 +206,26 @@
       }
     },
     "sensor": {
+      "finish_time": {
+        "name": "{machine} fertig um",
+        "state_attributes": {
+          "machine_id": {
+            "name": "Maschinen-ID"
+          },
+          "kind": {
+            "name": "Art"
+          },
+          "room": {
+            "name": "Raum"
+          },
+          "running": {
+            "name": "Läuft"
+          },
+          "approximate": {
+            "name": "Grobe Schätzung"
+          }
+        }
+      },
       "open": {
         "name": "Offene Türen und Fenster",
         "state_attributes": {
@@ -326,7 +346,7 @@
     },
     "get_status": {
       "name": "Stand abrufen",
-      "description": "Liefert, was offen, nicht abgeschlossen, an oder ohne Meldung ist, und alle Abläufe.",
+      "description": "Liefert, was offen, nicht abgeschlossen, an oder ohne Meldung ist, sowie Maschinen und Abläufe.",
       "fields": {
         "entry_id": {
           "name": "Hus-Server",

@@ -15,6 +15,7 @@ Home Assistant knows all the devices itself, so the integration only brings back
 
 - whether everything really is closed. Tilted windows count, doors inside the house do not, and a window that does not report is not taken for a closed one.
 - whether a routine such as "going to bed" has worked, or what is stuck.
+- when the washing machine, dryer, or dishwasher should finish.
 - who has opened something through Hus.
 
 [Deutsche Kurzfassung](#deutsch)
@@ -99,6 +100,7 @@ Everything belongs to one device per Hus server.
 | Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. Unknown if a lock, or the contact at its door, does not report. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
+| A **Finish time** sensor for each washing machine, dryer, and dishwasher | When the current cycle should end |
 | A sensor for every routine | `idle`, `running`, `stuck`, or `done` |
 | A button for every routine | Starts it. There is none if the routine asks for Face ID, because then only Hus itself can start it. |
 | Button **Retry what is stuck** | Only available while something is stuck |
@@ -106,6 +108,10 @@ Everything belongs to one device per Hus server.
 | Binary sensors **Connection to Home Assistant**, **Live connection** | Diagnostic, disabled by default. The first one is the connection Hus has to Home Assistant. |
 
 Lists of names end after ten.
+
+Add **Finish time** to a dashboard or choose it as the time trigger of an automation. The time can change during the cycle. A trigger at that time is an estimate. To act when the machine stops, watch the attribute `running` change from true to false.
+
+The time is `unknown` when the machine is idle or has no estimate. In that case, `running` tells you whether a cycle is in progress, or is empty if Hus cannot tell. A rough estimate has `approximate` set to true. The other attributes are `machine_id`, `room`, and `kind` (`waschmaschine`, `trockner`, or `spuelmaschine`). Older Hus servers that do not send `maschinen` have no finish sensors.
 
 The sensor of a routine says in its attributes what is `stuck`, how many points are still `waiting`, when it was started (`started_at`) and by whom (`started_by`), how it went the time before (`last_result`, `last_started_at`, `last_stuck`), and its `routine_id`. A quarter of an hour after its start, or after its last point, a routine is `idle` again. Sensors and buttons come and go with the routines in Hus.
 
@@ -129,7 +135,7 @@ The same data is fired on the event bus as `hus_event`, with `event_type` set to
 | `hus.run_routine` | Start a `routine` by its name or ID. With `wait`, the action takes up to that many seconds (900 at most) and ends as soon as nothing is left to wait for. |
 | `hus.retry_routine` | Try again what is stuck in a `routine` |
 | `hus.set_covers` | Move all covers to a `position` (100 is open), or only those in some areas (`area_id`). Hus leaves a cover up in front of an open door, which `cover.close_cover` does not. The response names the covers that were left out. |
-| `hus.get_status` | Return what is open, not locked, on, or not reporting, and all routines |
+| `hus.get_status` | Return what is open, not locked, on, or not reporting, along with machines and routines |
 
 With more than one Hus server, also set `entry_id`. If a name is ambiguous, the action fails and lists all matches with their IDs.
 
@@ -141,11 +147,14 @@ These sentences work with the assistant built into Home Assistant, in English an
 
 - "Is everything closed?"
 - "Is anything still open?"
+- "When will the washing machine finish?" or "When is the dryer in the basement done?"
 - "Did *bedtime* work?", with the name of a routine
 
 The answer names everything that is open, tilted, not locked, or not reporting. Assist only says that everything is closed if Hus is sure.
 
-For your own sentences there are the intents `HusIsEverythingClosed` and `HusDidRoutineWork` (with the slot `routine`).
+Expose the **Finish time** sensor to Assist under **Settings > Voice assistants > Expose**. You can ask by the name in Hus, too. If several machines match, Assist gives the answer for each one you can read.
+
+For your own sentences there are the intents `HusIsEverythingClosed`, `HusMachineFinish` (with the slot `machine`), and `HusDidRoutineWork` (with the slot `routine`).
 
 ### Examples
 
@@ -252,8 +261,10 @@ Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Ho
 
 **Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
 
-**Benutzen:** „Etwas offen“ ist nur dann aus, wenn sich alle Türen und Fenster melden und zu sind. Jeder Ablauf hat einen Sensor (ruht, läuft, hängt, fertig) und einen Knopf, außer er fragt nach Face ID. Für Automationen gibt es Ereignisse und Aktionen: „Ablauf starten“ kann auf das Ergebnis warten, und „Rollläden fahren“ lässt sie vor offenen Türen oben. Dem Sprachassistenten kannst du zum Beispiel sagen:
+**Benutzen:** „Etwas offen“ ist nur dann aus, wenn sich alle Türen und Fenster melden und zu sind. Jeder Ablauf hat einen Sensor (ruht, läuft, hängt, fertig) und einen Knopf, außer er fragt nach Face ID. Für Automationen gibt es Ereignisse und Aktionen: „Ablauf starten“ kann auf das Ergebnis warten, und „Rollläden fahren“ lässt sie vor offenen Türen oben. Waschmaschine, Trockner und Spülmaschine haben je einen Sensor „Fertig um“. Du kannst ihn im Dashboard anzeigen, als Zeitauslöser verwenden und unter **Einstellungen > Sprachassistenten > Veröffentlichen** für Assist freigeben. Die Zeit kann sich während des Programms ändern. Assist sagt dazu, wenn Hus sie nur grob schätzt. Frag zum Beispiel:
 
+- „Wann ist die Waschmaschine fertig?“
+- „Wann ist der Trockner im Keller fertig?“
 - „Ist alles zu?“
 - „Ist noch etwas offen?“
 - „Hat Ins Bett gehen geklappt?“

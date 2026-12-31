@@ -12,12 +12,13 @@ from hassil.recognize import recognize_all
 from hassil.sample import sample_sentence
 from home_assistant_intents import get_intents
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hus.const import (
     INTENT_DID_ROUTINE_WORK,
     INTENT_IS_EVERYTHING_CLOSED,
+    INTENT_MACHINE_FINISH,
 )
 from custom_components.hus.intent import (
     SENTENCES_EVERYTHING_CLOSED,
@@ -48,6 +49,7 @@ from .conftest import (
     LEAVING,
     OTHER_INFO,
     OTHER_URL,
+    WASHER,
     check,
     house,
     lock,
@@ -699,3 +701,107 @@ async def test_questions_for_home_assistant_still_reach_it(
     assert await say(hass, text, language) == answer
     await setup_entry(hass, aioclient_mock, mock_config_entry, haus=HOUSE_DISCONNECTED)
     assert await say(hass, text, language) == answer
+
+
+async def test_machine_assist(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2030-01-02T12:00:00Z")
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, haus={**HOUSE_CLOSED, "maschinen": [WASHER]}
+    )
+    entity = "sensor.hus_willi_finish_time"
+    question = "Wann ist die Waschmaschine fertig?"
+    async_expose_entity(hass, "conversation", entity, False)
+    assert "Willi" not in await say(hass, question)
+    async_expose_entity(hass, "conversation", entity, True)
+    assert "ungefähr" in await say(hass, question)
+    assert "around" in await say(hass, "When will Willi finish?", "en")
+    second = {**WASHER, "id": "washer-2", "raum": "Bad", "laeuft": False, "fertig_um": None}
+    await refresh(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        haus={**HOUSE_CLOSED, "maschinen": [WASHER, second]},
+    )
+    other = "sensor.hus_willi_finish_time_2"
+    async_expose_entity(hass, "conversation", other, False)
+    assert "Bad" not in await say(hass, question)
+    async_expose_entity(hass, "conversation", other, True)
+    answer = await say(hass, question)
+    assert "Keller" in answer
+    assert "Bad" in answer
+    assert "läuft gerade nicht" in await say(hass, "Wann ist Willi im Bad fertig?")
+
+
+async def test_machine_intent_access(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2030-01-01T22:00:00Z")
+    machine = {**WASHER, "art": "trockner", "raum": None, "ungefaehr": False}
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, haus={**HOUSE_CLOSED, "maschinen": [machine]}
+    )
+    entity = "sensor.hus_willi_finish_time"
+    user = MockUser().add_to_hass(hass)
+
+    async def ask(assistant: str | None = None) -> intent.IntentResponse:
+        return await intent.async_handle(
+            hass,
+            "test",
+            INTENT_MACHINE_FINISH,
+            {"machine": {"value": "dryer"}},
+            context=Context(user_id=user.id),
+            assistant=assistant,
+            language="en",
+        )
+
+    async_expose_entity(hass, "conversation", entity, True)
+    user.mock_policy({})
+    assert (await ask()).error_code == intent.IntentResponseErrorCode.NO_VALID_TARGETS
+    user.mock_policy({"entities": True})
+    async_expose_entity(hass, "other", entity, False)
+    assert (await ask("other")).error_code == intent.IntentResponseErrorCode.NO_VALID_TARGETS
+    assert (await ask()).speech["plain"]["speech"] == "Willi should finish tomorrow at 2:45 PM."
+    aioclient_mock.clear_requests()
+    mock_standard_endpoints(aioclient_mock, haus=HOUSE_DISCONNECTED)
+    assert (await ask()).error_code == intent.IntentResponseErrorCode.FAILED_TO_HANDLE
+
+
+@pytest.mark.parametrize(
+    ("running", "finish", "expected"),
+    [
+        (None, None, "ob Willi läuft"),
+        (True, None, "weiß noch nicht"),
+        (True, "2030-01-01T12:00:00Z", "weiß noch nicht"),
+        (True, "2030-01-02T13:45:00Z", "heute um 14:45 Uhr"),
+    ],
+)
+async def test_dishwasher_assist(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    running: bool | None,
+    finish: str | None,
+    expected: str,
+) -> None:
+    freezer.move_to("2030-01-02T12:00:00Z")
+    machine = {
+        **WASHER,
+        "art": "spuelmaschine",
+        "laeuft": running,
+        "fertig_um": finish,
+        "ungefaehr": False,
+    }
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, haus={**HOUSE_CLOSED, "maschinen": [machine]}
+    )
+    async_expose_entity(hass, "conversation", "sensor.hus_willi_finish_time", True)
+    assert expected in await say(hass, "Wann ist die Spülmaschine fertig?")

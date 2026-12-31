@@ -43,6 +43,7 @@ from .conftest import (
     INSTANCE_ID,
     LAST_RUN,
     LEAVING,
+    WASHER,
     check,
     get_state,
     house,
@@ -724,3 +725,36 @@ async def test_german_names(hass: HomeAssistant, aioclient_mock: AiohttpClientMo
         "Hus Protokoll",
         "Hus Ablauf",
     }
+
+
+async def test_machine_finish(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = mock_config_entry
+    legacy = {key: value for key, value in HOUSE_CLOSED.items() if key != "maschinen"}
+    await setup_entry(hass, aioclient_mock, entry, haus=legacy)
+    assert entry.runtime_data.data.house.maschinen == []
+
+    async def update(*machines: dict[str, Any]) -> None:
+        await refresh(hass, aioclient_mock, entry, haus={**HOUSE_CLOSED, "maschinen": machines})
+
+    await update(WASHER)
+    entity = "sensor.hus_willi_finish_time"
+    state = get_state(hass, entity)
+    assert state.state == "2030-01-02T13:45:00+00:00"
+    assert state.attributes["device_class"] == "timestamp"
+    assert state.attributes["approximate"] is True
+    assert state.attributes["running"] is True
+    assert state.attributes["room"] == "Keller"
+    assert state.attributes["machine_id"] == "washer-1"
+    assert state.attributes["kind"] == "waschmaschine"
+    for running in (False, None, True):
+        await update({**WASHER, "name": "Wanda", "laeuft": running, "fertig_um": None})
+        state = get_state(hass, entity)
+        assert state.state == STATE_UNKNOWN
+        assert state.attributes["running"] is running
+        assert "Wanda" in state.name
+    await refresh(hass, aioclient_mock, entry, haus=HOUSE_DISCONNECTED)
+    assert get_state(hass, entity).state == STATE_UNAVAILABLE
+    await update()
+    assert hass.states.get(entity) is None

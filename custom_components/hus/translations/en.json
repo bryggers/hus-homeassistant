@@ -206,6 +206,26 @@
       }
     },
     "sensor": {
+      "finish_time": {
+        "name": "{machine} finish time",
+        "state_attributes": {
+          "machine_id": {
+            "name": "Machine ID"
+          },
+          "kind": {
+            "name": "Kind"
+          },
+          "room": {
+            "name": "Room"
+          },
+          "running": {
+            "name": "Running"
+          },
+          "approximate": {
+            "name": "Rough estimate"
+          }
+        }
+      },
       "open": {
         "name": "Open doors and windows",
         "state_attributes": {
@@ -326,7 +346,7 @@
     },
     "get_status": {
       "name": "Get status",
-      "description": "Returns what is open, not locked, on, or not reporting, and all routines.",
+      "description": "Returns what is open, not locked, on, or not reporting, along with machines and routines.",
       "fields": {
         "entry_id": {
           "name": "Hus server",

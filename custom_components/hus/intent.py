@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING, Any, Final
 
 import probatio as vol
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import intent
+from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.util import dt as dt_util
 
 from .api import HusApiError, HusAuthError
@@ -17,14 +19,16 @@ from .const import (
     DOMAIN,
     INTENT_DID_ROUTINE_WORK,
     INTENT_IS_EVERYTHING_CLOSED,
+    INTENT_MACHINE_FINISH,
     ROUTINE_DONE,
     ROUTINE_RUNNING,
     ROUTINE_STUCK,
     SPEECH_TIMEOUT_SECONDS,
 )
 from .coordinator import HusConfigEntry
+from .entity import machine_key
 from .matching import by_speech, normalize, spoken_names
-from .models import HusCheck, HusHouse, HusRoutine
+from .models import HusCheck, HusHouse, HusMachine, HusRoutine
 
 if TYPE_CHECKING:
     from hassil.recognize import RecognizeResult
@@ -65,7 +69,22 @@ SENTENCES_ROUTINE: dict[str, list[str]] = {
     ],
 }
 
+SENTENCES_MACHINE: dict[str, list[str]] = {
+    "de": ["wann (ist|wird) [die|der|das] {name} fertig"],
+    "en": ["when (is|will) [the] {name} [be] (done|finished)", "when will [the] {name} finish"],
+}
+_MACHINE_NAMES = {
+    "waschmaschine": ("Waschmaschine", "washing machine", "washer"),
+    "trockner": ("Trockner", "Wäschetrockner", "dryer", "tumble dryer"),
+    "spuelmaschine": ("Spülmaschine", "Geschirrspüler", "dishwasher"),
+}
+
 _PHRASES_DE: dict[str, str] = {
+    "finish": "{name} ist voraussichtlich {when} fertig.",
+    "no_finish": "{name} läuft, aber Hus weiß noch nicht, wann das Programm fertig ist.",
+    "machine_idle": "{name} läuft gerade nicht.",
+    "machine_unknown": "Hus weiß gerade nicht, ob {name} läuft.",
+    "no_machine": "Ich finde keine passende Maschine.",
     "no_answer": "Hus antwortet gerade nicht.",
     "no_access": "Hus nimmt den Schlüssel von Home Assistant nicht mehr an.",
     "disconnected": "Hus ist gerade nicht mit Home Assistant verbunden und weiß es deshalb nicht.",
@@ -103,6 +122,11 @@ _PHRASES_DE: dict[str, str] = {
     "which": "Welchen Ablauf meinst du: {names}?",
 }
 _PHRASES_EN: dict[str, str] = {
+    "finish": "{name} should finish {when}.",
+    "no_finish": "{name} is running, but Hus does not know when it will finish.",
+    "machine_idle": "{name} is not running right now.",
+    "machine_unknown": "Hus does not know whether {name} is running.",
+    "no_machine": "I can't find a matching machine.",
     "no_answer": "Hus does not answer right now.",
     "no_access": "Hus no longer accepts the key of Home Assistant.",
     "disconnected": "Hus is not connected to Home Assistant right now, so it does not know.",
@@ -179,27 +203,29 @@ def _about(key: str, names: Sequence[str], phrases: dict[str, str]) -> list[str]
     return [phrase.format(names=_spoken_list(names, phrases))]
 
 
-def _when(started_at: str | None, language: str) -> str | None:
+def _when(timestamp: str | None, language: str, *, approximate: bool = False) -> str | None:
     """Return a time the way people say it."""
-    if started_at is None or (parsed := dt_util.parse_datetime(started_at)) is None:
+    if timestamp is None or (parsed := dt_util.parse_datetime(timestamp)) is None:
         return None
     moment = dt_util.as_local(parsed)
     days = (dt_util.now().date() - moment.date()).days
     if _is_german(language):
-        day = {0: "heute", 1: "gestern"}.get(
+        day = {-1: "morgen", 0: "heute", 1: "gestern"}.get(
             days, f"am {moment.day}. {_MONTHS_DE[moment.month - 1]}"
         )
-        return f"{day} um {moment:%H:%M} Uhr"
-    day = {0: "today", 1: "yesterday"}.get(days, f"on {moment:%B} {moment.day}")
+        prep = "ungefähr um" if approximate else "um"
+        return f"{day} {prep} {moment:%H:%M} Uhr"
+    day = {-1: "tomorrow", 0: "today", 1: "yesterday"}.get(days, f"on {moment:%B} {moment.day}")
     half = "AM" if moment.hour < 12 else "PM"
-    return f"{day} at {moment.hour % 12 or 12}:{moment:%M} {half}"
+    prep = "around" if approximate else "at"
+    return f"{day} {prep} {moment.hour % 12 or 12}:{moment:%M} {half}"
 
 
 @dataclass(slots=True)
 class _Survey:
     """What all Hus servers have answered to a question."""
 
-    houses: list[HusHouse] = field(default_factory=list)
+    houses: dict[str, HusHouse] = field(default_factory=dict)
     routines: list[HusRoutine] = field(default_factory=list)
     # Why some of them know nothing, as keys of the phrases
     problems: set[str] = field(default_factory=set)
@@ -224,7 +250,7 @@ async def _async_ask(hass: HomeAssistant, *, about_routines: bool = False) -> _S
                 continue
             if about_routines:
                 survey.routines += await client.async_get_routines(timeout=SPEECH_TIMEOUT_SECONDS)
-            survey.houses.append(house)
+            survey.houses[str(entry.unique_id)] = house
         except HusAuthError:
             survey.problems.add("no_access")
         except HusApiError:
@@ -240,7 +266,7 @@ async def async_say_what_is_open(hass: HomeAssistant, language: str) -> str:
     phrases = _phrases(language)
     survey = await _async_ask(hass)
     problems = [phrases[key] for key in sorted(survey.problems)]
-    houses = survey.houses
+    houses = survey.houses.values()
     if not houses:
         return " ".join(problems)
 
@@ -346,10 +372,110 @@ async def async_say_routine(hass: HomeAssistant, spoken: str, language: str) -> 
     )
 
 
+def _machine_names(machine: HusMachine) -> set[str]:
+    """Accept the Hus name, the kind, and either with a room."""
+    names = {machine.name, *_MACHINE_NAMES.get(machine.art, ())}
+    if machine.raum:
+        names |= {
+            f"{name} {prep} {machine.raum}"
+            for name in names
+            for prep in ("im", "in der", "in", "in the")
+        }
+    return {variant for name in names for variant in _variants(name)}
+
+
+def _say_machine(machine: HusMachine, language: str, *, include_room: bool) -> str:
+    """Never infer completion from an elapsed estimate or an idle machine."""
+    phrases = _phrases(language)
+    name = machine.name
+    if include_room and machine.raum:
+        name += f" ({machine.raum})"
+    if machine.laeuft is None:
+        return phrases["machine_unknown"].format(name=name)
+    if not machine.laeuft:
+        return phrases["machine_idle"].format(name=name)
+    finish = machine.finish_time
+    if not finish or finish <= dt_util.utcnow():
+        return phrases["no_finish"].format(name=name)
+    when = _when(machine.fertig_um, language, approximate=machine.ungefaehr)
+    return phrases["finish"].format(name=name, when=when)
+
+
+async def _async_machine_answer(
+    hass: HomeAssistant, spoken: str, language: str, context: Context, assistant: str
+) -> _Answer:
+    """Only speak about finish sensors this person and assistant can read."""
+    phrases = _phrases(language)
+    registry = er.async_get(hass)
+    user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
+    survey = await _async_ask(hass)
+    wanted = _variants(spoken)
+    matches = []
+    for server, house in survey.houses.items():
+        for machine in house.maschinen:
+            if not wanted.intersection(_machine_names(machine)):
+                continue
+            entity_id = registry.async_get_entity_id(
+                "sensor", DOMAIN, f"{server}_{machine_key(machine.id)}"
+            )
+            if not entity_id or not hass.states.get(entity_id):
+                continue
+            if context.user_id and (
+                not user
+                or not user.is_active
+                or not user.permissions.check_entity(entity_id, POLICY_READ)
+            ):
+                continue
+            if async_should_expose(hass, assistant, entity_id):
+                matches.append(machine)
+    answers = [
+        _say_machine(machine, language, include_room=len(matches) > 1) for machine in matches
+    ]
+    answers.extend(phrases[key] for key in sorted(survey.problems))
+    if matches:
+        return " ".join(answers), None
+    if answers:
+        return " ".join(answers), intent.IntentResponseErrorCode.FAILED_TO_HANDLE
+    return phrases["no_machine"], intent.IntentResponseErrorCode.NO_VALID_TARGETS
+
+
 async def async_setup_intents(hass: HomeAssistant) -> None:
     """Register Hus Assist intent handlers."""
     intent.async_register(hass, HusIsEverythingClosedIntentHandler())
     intent.async_register(hass, HusDidRoutineWorkIntentHandler())
+    intent.async_register(hass, HusMachineFinishIntentHandler())
+
+
+class HusMachineFinishIntentHandler(intent.IntentHandler):
+    """Handle 'When will the washing machine finish?'."""
+
+    intent_type = INTENT_MACHINE_FINISH
+    description = "Answers when a washing machine, dryer, or dishwasher should finish"
+
+    @property
+    def slot_schema(self) -> dict[vol.Marker, object]:
+        """Accept a machine name or kind."""
+        return {
+            vol.Required("machine", description="Machine name or kind"): intent.non_empty_string
+        }
+
+    async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
+        """Return the expected finish or explain why it is unknown."""
+        slots = self.async_validate_slots(intent_obj.slots)
+        speech, error = await _async_machine_answer(
+            intent_obj.hass,
+            slots["machine"]["value"],
+            intent_obj.language,
+            intent_obj.context,
+            intent_obj.assistant or "conversation",
+        )
+        response = intent_obj.create_response()
+        if error is not None:
+            response.async_set_error(error, speech)
+        else:
+            response.response_type = intent.IntentResponseType.QUERY_ANSWER
+            response.async_set_speech(speech)
+        return response
 
 
 class HusIsEverythingClosedIntentHandler(intent.IntentHandler):
@@ -426,12 +552,19 @@ class HusSentences:
         self._hass = hass
         # Names of the routines of each server
         self._names: dict[str, set[str]] = {}
+        self._machines: dict[str, set[str]] = {}
+        self._unregister_machines: dict[str, CALLBACK_TYPE] = {}
         self._unregister_questions: CALLBACK_TYPE | None = None
         self._unregister_names: dict[str, CALLBACK_TYPE] = {}
 
     @callback
-    def async_set_routines(self, entry_id: str, routines: Iterable[HusRoutine]) -> None:
-        """Teach the sentences for a server, whose routines come and go."""
+    def async_set_names(
+        self, entry_id: str, routines: Iterable[HusRoutine], machines: Iterable[HusMachine]
+    ) -> None:
+        """Teach the sentences for a server, whose routines and machines come and go."""
+        self._machines[entry_id] = {
+            name for machine in machines for name in _machine_names(machine)
+        }
         self._names[entry_id] = {
             variant
             for routine in routines
@@ -443,6 +576,7 @@ class HusSentences:
     @callback
     def async_forget(self, entry_id: str) -> None:
         """Forget the sentences for a server that is not set up anymore."""
+        self._machines.pop(entry_id, None)
         self._names.pop(entry_id, None)
         self._async_update()
 
@@ -466,6 +600,23 @@ class HusSentences:
                 [sentence.format(name=name) for sentence in _flatten(SENTENCES_ROUTINE_BY_NAME)],
                 partial(self._async_handle_routine, name),
             )
+
+        machines = set().union(*self._machines.values())
+        for name in self._unregister_machines.keys() - machines:
+            self._unregister_machines.pop(name)()
+        for name in sorted(machines - self._unregister_machines.keys()):
+            self._unregister_machines[name] = self._async_register(
+                [sentence.format(name=name) for sentence in _flatten(SENTENCES_MACHINE)],
+                partial(self._async_handle_machine, name),
+            )
+
+    async def _async_handle_machine(
+        self, name: str, user_input: ConversationInput, _result: RecognizeResult
+    ) -> str | None:
+        speech, error = await _async_machine_answer(
+            self._hass, name, user_input.language, user_input.context, "conversation"
+        )
+        return None if error == intent.IntentResponseErrorCode.NO_VALID_TARGETS else speech
 
     def _async_register(
         self,

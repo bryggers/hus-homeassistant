@@ -46,6 +46,9 @@
       }
     },
     "sensor": {
+      "finish_time": {
+        "default": "mdi:clock-end"
+      },
       "open": {
         "default": "mdi:door-open"
       },

@@ -13,15 +13,15 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import ROUTINE_STATES
-from .coordinator import HusConfigEntry
-from .entity import HusEntity, HusRoutineEntity, async_keep_entities, routine_key
+from .coordinator import HusConfigEntry, HusCoordinator
+from .entity import HusEntity, HusRoutineEntity, async_keep_entities, machine_key, routine_key
 from .helpers import first_names
-from .models import HusHouse
+from .models import HusHouse, HusMachine
 
 PARALLEL_UPDATES = 0
 
@@ -59,6 +59,12 @@ SENSOR_DESCRIPTIONS: tuple[HusSensorEntityDescription, ...] = (
     ),
 )
 
+FINISH_DESCRIPTION = SensorEntityDescription(
+    key="finish_time",
+    translation_key="finish_time",
+    device_class=SensorDeviceClass.TIMESTAMP,
+)
+
 ROUTINE_DESCRIPTION = SensorEntityDescription(
     key="routine",
     translation_key="routine",
@@ -77,7 +83,7 @@ async def async_setup_entry(
     entry: HusConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up Hus sensor entities, one of them for every routine."""
+    """Set up Hus sensor entities, including routines and machines."""
     coordinator = entry.runtime_data
     async_keep_entities(
         hass,
@@ -88,6 +94,10 @@ async def async_setup_entry(
             **{
                 description.key: partial(HusSensorEntity, coordinator, description)
                 for description in SENSOR_DESCRIPTIONS
+            },
+            **{
+                machine_key(machine.id): partial(HusFinishSensor, coordinator, machine)
+                for machine in coordinator.data.house.maschinen
             },
             **{
                 routine_key(ROUTINE_DESCRIPTION, routine): partial(
@@ -144,3 +154,54 @@ class HusRoutineSensorEntity(HusRoutineEntity, SensorEntity):
             "last_stuck": first_names(last_run.haengt) if last_run else [],
             "routine_id": routine.id,
         }
+
+
+class HusFinishSensor(HusEntity, SensorEntity):
+    """Expected finish of one cycle, unknown between cycles."""
+
+    def __init__(self, coordinator: HusCoordinator, machine: HusMachine) -> None:
+        super().__init__(coordinator, FINISH_DESCRIPTION)
+        self._machine_id = machine.id
+        self._attr_unique_id = f"{coordinator.config_entry.unique_id}_{machine_key(machine.id)}"
+        self._attr_translation_placeholders = {"machine": machine.name}
+
+    @property
+    def machine(self) -> HusMachine | None:
+        """Return current data only while Hus is connected."""
+        house = self.coordinator.data.house
+        if not house.is_connected:
+            return None
+        return next((m for m in house.maschinen if m.id == self._machine_id), None)
+
+    @property
+    def available(self) -> bool:
+        """Return whether Hus has current data for this machine."""
+        return super().available and self.machine is not None
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the expected finish."""
+        return machine.finish_time if (machine := self.machine) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Distinguish idle from a cycle without an estimate."""
+        if not (machine := self.machine):
+            return None
+        return {
+            "machine_id": machine.id,
+            "kind": machine.art,
+            "room": machine.raum,
+            "running": machine.laeuft,
+            "approximate": machine.ungefaehr,
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Follow renames without changing the entity ID."""
+        if (machine := self.machine) and self._attr_translation_placeholders != {
+            "machine": machine.name
+        }:
+            self._attr_translation_placeholders = {"machine": machine.name}
+            self.__dict__.pop("name", None)
+        super()._handle_coordinator_update()

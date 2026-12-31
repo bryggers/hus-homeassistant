@@ -48,6 +48,11 @@ def device_info(entry: HusConfigEntry, info: HusInfo) -> DeviceInfo:
     )
 
 
+def machine_key(machine_id: str) -> str:
+    """Return the key shared by the finish sensor and Assist."""
+    return f"finish_time_{machine_id}"
+
+
 def routine_key(description: EntityDescription, routine: HusRoutine) -> str:
     """Return the key of an entity there is one of for every routine."""
     return f"{description.key}_{routine.id}"

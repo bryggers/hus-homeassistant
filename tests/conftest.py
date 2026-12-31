@@ -98,6 +98,7 @@ def house(
         ],
         "stumm": list(not_reporting),
         "ungewiss": list(uncertain),
+        "maschinen": [],
         "zahlen": {
             "raeume": 14,
             "geraete": 83,
@@ -313,3 +314,14 @@ async def advance(
     freezer.tick(delta)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+WASHER = {
+    "id": "washer-1",
+    "name": "Willi",
+    "art": "waschmaschine",
+    "raum": "Keller",
+    "laeuft": True,
+    "fertig_um": "2030-01-02T13:45:00Z",
+    "ungefaehr": True,
+}

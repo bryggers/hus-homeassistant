@@ -150,6 +150,7 @@ ATTR_AREA_ID: Final = "area_id"
 # Assist intents
 INTENT_IS_EVERYTHING_CLOSED: Final = "HusIsEverythingClosed"
 INTENT_DID_ROUTINE_WORK: Final = "HusDidRoutineWork"
+INTENT_MACHINE_FINISH: Final = "HusMachineFinish"
 
 # Repair issue prefixes
 REPAIR_AUTH_FAILED_PREFIX: Final = "auth_failed_"
