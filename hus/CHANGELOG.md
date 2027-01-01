@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.2
+
+Check whether the house is ready to leave. Hus reports tilted windows, open doors and gates, unlocked doors, the longest opening time and missing feedback. Each appliance has a running indicator. Assist can answer three more questions.
+
+New connections start with read access. In Hus, open **Einstellungen › Technik › Freigaben** to allow routines, shutters, security events, passkey changes and names separately. For the connection back to Home Assistant, choose view-only or control access. Existing connections keep their permissions.
+
 ## 0.28.1
 
 If you run Hus 0.28.1 or later in Docker, enter its address in Home Assistant and leave the API key blank. Open the link, compare the six-digit number in both apps and approve the connection in Hus. Confirm in Home Assistant within five minutes. An adult must approve the connection in Hus.

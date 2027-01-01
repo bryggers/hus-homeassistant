@@ -77,7 +77,7 @@ jobs:
           version="$(python3 -c 'import yaml; print(yaml.safe_load(open("hus/config.yaml"))["version"])')"
           hus_image="${{ inputs.hus_image }}"
           if [[ -z "${hus_image}" ]]; then
-            # 0.28.1.1 is the first update of the app itself on top of Hus 0.28.1.
+            # 0.28.2.1 is the first update of the app itself on top of Hus 0.28.2.
             hus_image="ghcr.io/bryggers/hus:$(cut -d. -f1-3 <<< "${version}")"
           fi
           should_push="false"
