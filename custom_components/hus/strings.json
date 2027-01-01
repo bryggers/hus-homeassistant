@@ -1,15 +1,4 @@
 {
-  "intent": {
-    "HusWhatIsStillOn": {
-      "description": "Answers which lights are on and which machines are running"
-    },
-    "HusWhichWindowsAreTilted": {
-      "description": "Answers which windows are tilted"
-    },
-    "HusCanLeaveHouse": {
-      "description": "Checks whether the house is ready to leave and explains what needs attention"
-    }
-  },
   "config": {
     "step": {
       "user": {

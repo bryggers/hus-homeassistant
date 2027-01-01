@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.2.1
+
+The bundled integration keeps the three new Assist questions and uses translation fields supported by Home Assistant.
+
 ## 0.28.2
 
 Check whether the house is ready to leave. Hus reports tilted windows, open doors and gates, unlocked doors, the longest opening time and missing feedback. Each appliance has a running indicator. Assist can answer three more questions.

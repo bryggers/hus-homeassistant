@@ -1,15 +1,4 @@
 {
-  "intent": {
-    "HusWhatIsStillOn": {
-      "description": "Sagt, welche Lichter an sind und welche Maschinen laufen"
-    },
-    "HusWhichWindowsAreTilted": {
-      "description": "Sagt, welche Fenster gekippt sind"
-    },
-    "HusCanLeaveHouse": {
-      "description": "Prüft, ob das Haus bereit zum Verlassen ist, und nennt die Gründe"
-    }
-  },
   "config": {
     "step": {
       "user": {

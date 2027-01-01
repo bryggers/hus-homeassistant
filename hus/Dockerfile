@@ -8,7 +8,7 @@ FROM ${HUS_IMAGE} AS hus
 FROM ${BUILD_FROM}
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.28.2
+ARG BUILD_VERSION=0.28.2.1
 
 # No TZ: The Supervisor sets the time zone of Home Assistant, and without it Hus asks
 # Home Assistant.
