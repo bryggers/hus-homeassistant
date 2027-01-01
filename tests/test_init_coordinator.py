@@ -35,6 +35,7 @@ from .conftest import (
     API,
     BASE_URL,
     BEDTIME_DONE,
+    FULL_INFO,
     HOUSE_CLOSED,
     HOUSE_DISCONNECTED,
     INFO_PAYLOAD,
@@ -299,19 +300,19 @@ async def test_sse_push_refreshes_and_fires_events(
         sent=sent,
     )
     with patch(STREAM, new=stream):
-        await setup_entry(hass, aioclient_mock, mock_config_entry)
+        await setup_entry(hass, aioclient_mock, mock_config_entry, info=FULL_INFO)
         coordinator = mock_config_entry.runtime_data
         assert sent.is_set()
         assert coordinator.sse_connected is True
         assert coordinator.update_interval == POLLING_WHEN_SSE_CONNECTED
 
-        # Everything Hus tells is on the bus, exactly as it came
+        # Keep people and device details out of recorded bus events
         extra = {"entry_id": mock_config_entry.entry_id, "instance_id": INSTANCE_ID}
         assert [event.data for event in received] == [
-            {**ACTIVITY, **extra, "event_type": "protokoll"},
-            {**STUCK, **extra, "event_type": "ablauf"},
-            {**ACTIVITY, "art": "umgebaut", **extra, "event_type": "protokoll"},
-            {**STUCK, "stand": "abgebrochen", **extra, "event_type": "ablauf"},
+            {"id": 812, "art": "aufgeschlossen", **extra, "event_type": "protokoll"},
+            {"id": "gute-nacht", "stand": "haengt", **extra, "event_type": "ablauf"},
+            {"id": 812, "art": "umgebaut", **extra, "event_type": "protokoll"},
+            {"id": "gute-nacht", "stand": "abgebrochen", **extra, "event_type": "ablauf"},
         ]
         # The entities do not make anything up
         activity = get_state(hass, "event.hus_activity")

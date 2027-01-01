@@ -31,6 +31,12 @@ INFO_PAYLOAD: dict[str, Any] = {
     "bereich": "haushalt",
     "funktionen": {"home_assistant": True, "schalten": True, "metriken": False, "oidc": False},
 }
+FULL_INFO = {
+    **INFO_PAYLOAD,
+    "freigaben": dict.fromkeys(
+        ["lesen", "ablaeufe", "rolllaeden", "namen", "sicherheit", "passkeys", "verbinden"], True
+    ),
+}
 OTHER_INFO = {**INFO_PAYLOAD, "instanz_id": OTHER_ID, "haushalt_name": "Ferienhaus"}
 
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -12,15 +12,27 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, Platform
+from homeassistant.const import EntityCategory, Platform, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import ROUTINE_STATES
-from .coordinator import HusConfigEntry, HusCoordinator
+from .const import ROUTINE_RUNNING, ROUTINE_STATES
+from .coordinator import HusConfigEntry, HusCoordinator, HusData
 from .entity import HusEntity, HusRoutineEntity, async_keep_entities, machine_key, routine_key
 from .helpers import first_names
+from .house_status import (
+    DOOR_KINDS,
+    GATE_KINDS,
+    OPEN_STATES,
+    WINDOW_KINDS,
+    door_open_at_lock,
+    longest_opening,
+    missing_locks,
+    openings_unknown,
+    tilted_windows,
+)
 from .models import HusHouse, HusMachine
 
 PARALLEL_UPDATES = 0
@@ -96,6 +108,13 @@ async def async_setup_entry(
                 for description in SENSOR_DESCRIPTIONS
             },
             **{
+                description.key: partial(HusSummarySensor, coordinator, description)
+                for description in SUMMARY_DESCRIPTIONS
+            },
+            LONGEST_OPENING_DESCRIPTION.key: partial(
+                HusOpeningDurationSensor, coordinator, LONGEST_OPENING_DESCRIPTION
+            ),
+            **{
                 machine_key(machine.id): partial(HusFinishSensor, coordinator, machine)
                 for machine in coordinator.data.house.maschinen
             },
@@ -133,6 +152,10 @@ class HusSensorEntity(HusEntity, SensorEntity):
 class HusRoutineSensorEntity(HusRoutineEntity, SensorEntity):
     """Sensor entity representing how a routine is going."""
 
+    _unrecorded_attributes = frozenset(
+        {"started_by", "stuck", "last_stuck", "started_at", "last_started_at", "routine_id"}
+    )
+
     @property
     def native_value(self) -> str | None:
         """Return the state of the routine, None if this version does not know it."""
@@ -158,6 +181,8 @@ class HusRoutineSensorEntity(HusRoutineEntity, SensorEntity):
 
 class HusFinishSensor(HusEntity, SensorEntity):
     """Expected finish of one cycle, unknown between cycles."""
+
+    _unrecorded_attributes = frozenset({"machine_id", "room"})
 
     def __init__(self, coordinator: HusCoordinator, machine: HusMachine) -> None:
         super().__init__(coordinator, FINISH_DESCRIPTION)
@@ -205,3 +230,144 @@ class HusFinishSensor(HusEntity, SensorEntity):
             self._attr_translation_placeholders = {"machine": machine.name}
             self.__dict__.pop("name", None)
         super()._handle_coordinator_update()
+
+
+@dataclass(frozen=True, kw_only=True)
+class HusSummaryDescription(SensorEntityDescription):
+    """Describe a summary and the names of its contributing devices."""
+
+    names_attribute: str
+    read: Callable[[HusData], tuple[int | None, list[str]]]
+
+
+def _tilted(data: HusData) -> tuple[int | None, list[str]]:
+    house = data.house
+    names = tilted_windows(house)
+    known = not openings_unknown(house, WINDOW_KINDS) and house.zahlen.gekippt == len(names)
+    return (len(names) if known else None), names
+
+
+def _open(data: HusData, kinds: frozenset[str]) -> tuple[int | None, list[str]]:
+    house = data.house
+    names = [item.name for item in house.offen if item.art in kinds and item.stand in OPEN_STATES]
+    known = not openings_unknown(house, kinds) and not (
+        kinds == DOOR_KINDS and not names and door_open_at_lock(house)
+    )
+    return (len(names) if known else None), names
+
+
+def _unlocked(data: HusData) -> tuple[int | None, list[str]]:
+    names = data.house.unlocked_names
+    return (None if missing_locks(data.house) else len(names)), names
+
+
+def _running_machines(data: HusData) -> tuple[int | None, list[str]]:
+    names = [machine.name for machine in data.house.maschinen if machine.laeuft is True]
+    known = all(machine.laeuft is not None for machine in data.house.maschinen)
+    return (len(names) if known else None), names
+
+
+def _running_routines(data: HusData) -> tuple[int | None, list[str]]:
+    names = [routine.name for routine in data.routines if routine.stand == ROUTINE_RUNNING]
+    known = all(routine.stand in ROUTINE_STATES for routine in data.routines)
+    return (len(names) if known else None), names
+
+
+SUMMARY_DESCRIPTIONS = (
+    HusSummaryDescription(
+        key="tilted_windows",
+        translation_key="tilted_windows",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="openings",
+        read=_tilted,
+    ),
+    HusSummaryDescription(
+        key="open_exterior_doors",
+        translation_key="open_exterior_doors",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="openings",
+        read=partial(_open, kinds=DOOR_KINDS),
+    ),
+    HusSummaryDescription(
+        key="open_gates",
+        translation_key="open_gates",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="openings",
+        read=partial(_open, kinds=GATE_KINDS),
+    ),
+    HusSummaryDescription(
+        key="unlocked_locks",
+        translation_key="unlocked_locks",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="unlocked",
+        read=_unlocked,
+    ),
+    HusSummaryDescription(
+        key="running_machines",
+        translation_key="running_machines",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="machines",
+        read=_running_machines,
+    ),
+    HusSummaryDescription(
+        key="running_routines",
+        translation_key="running_routines",
+        state_class=SensorStateClass.MEASUREMENT,
+        names_attribute="routines",
+        read=_running_routines,
+    ),
+)
+
+LONGEST_OPENING_DESCRIPTION = HusSummaryDescription(
+    key="longest_opening_duration",
+    translation_key="longest_opening_duration",
+    device_class=SensorDeviceClass.DURATION,
+    native_unit_of_measurement=UnitOfTime.MINUTES,
+    state_class=SensorStateClass.MEASUREMENT,
+    names_attribute="openings",
+    read=lambda data: longest_opening(data.house, dt_util.utcnow()),
+)
+
+
+class HusSummarySensor(HusEntity, SensorEntity):
+    """Show a count or duration and the names of the devices behind it."""
+
+    entity_description: HusSummaryDescription
+    _unrecorded_attributes = frozenset({"openings", "unlocked", "machines", "routines"})
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the summary from the current snapshot."""
+        data = self.coordinator.data
+        return self.entity_description.read(data)[0] if data.house.is_connected else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return known devices, including when a count is incomplete."""
+        data = self.coordinator.data
+        if not data.house.is_connected:
+            return None
+        return {
+            self.entity_description.names_attribute: first_names(
+                self.entity_description.read(data)[1]
+            )
+        }
+
+
+class HusOpeningDurationSensor(HusSummarySensor):
+    """Update the duration every minute using the last report."""
+
+    async def async_added_to_hass(self) -> None:
+        """Start the clock when Home Assistant adds the sensor."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, self._async_tick, timedelta(minutes=1), cancel_on_shutdown=True
+            )
+        )
+
+    @callback
+    def _async_tick(self, _now: datetime) -> None:
+        """Publish elapsed minutes without refreshing the coordinator."""
+        if self.available and self.coordinator.data.house.offen and self.native_value is not None:
+            self.async_write_ha_state()

@@ -20,8 +20,9 @@ from custom_components.hus.const import (
     DOMAIN,
 )
 from homeassistant import config_entries
-from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
 from homeassistant.auth.models import User
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -44,7 +45,7 @@ from .conftest import (
 HA_URL = "http://ha.example.net:8123"
 VERBUND_URL = f"{API}/verbund"
 CONNECTED = {"app": "hus", "instanz_id": "x", "version": "0.2.0", "link": None, "ha_pfad": None}
-CONNECT = {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: HA_URL}
+CONNECT = {CONF_CONNECT_HOME_ASSISTANT: "read", CONF_HOME_ASSISTANT_URL: HA_URL}
 
 
 @pytest.fixture(autouse=True)
@@ -103,7 +104,7 @@ async def test_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker)
     result = dict(
         await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: f"{HA_URL}/"},
+            {CONF_CONNECT_HOME_ASSISTANT: "read", CONF_HOME_ASSISTANT_URL: f"{HA_URL}/"},
         )
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -111,7 +112,9 @@ async def test_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker)
     [user] = await hus_users(hass)
     assert user.system_generated
     assert not user.is_admin
-    assert [group.id for group in user.groups] == [GROUP_ID_USER]
+    assert [group.id for group in user.groups] == [GROUP_ID_READ_ONLY]
+    assert user.permissions.check_entity("light.kitchen", POLICY_READ)
+    assert not user.permissions.check_entity("light.kitchen", POLICY_CONTROL)
     assert result["data"] == {
         CONF_URL: BASE_URL,
         CONF_API_KEY: API_KEY,
@@ -120,7 +123,7 @@ async def test_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker)
 
     [body] = requests(aioclient_mock, "POST", "/verbund")
     token = body.pop("schluessel")
-    assert body == {"app": "home_assistant", "url": HA_URL, "ersetzen": False}
+    assert body == {"app": "home_assistant", "url": HA_URL, "ersetzen": False, "nur_lesen": True}
     refresh_token = hass.auth.async_validate_access_token(token)
     assert refresh_token is not None
     assert refresh_token.user.id == user.id
@@ -178,7 +181,7 @@ async def test_skip(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) ->
     result = await open_connect(hass, aioclient_mock)
     result = dict(
         await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: False}
+            result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: "off"}
         )
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -217,7 +220,7 @@ async def test_errors(
     result = dict(
         await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: other_url},
+            {CONF_CONNECT_HOME_ASSISTANT: "read", CONF_HOME_ASSISTANT_URL: other_url},
         )
     )
     assert result["type"] is FlowResultType.FORM
@@ -229,7 +232,7 @@ async def test_errors(
 
     result = dict(
         await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: False}
+            result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: "off"}
         )
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -257,7 +260,7 @@ async def test_home_assistant_needs_an_address(
     result = dict(
         await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: url},
+            {CONF_CONNECT_HOME_ASSISTANT: "read", CONF_HOME_ASSISTANT_URL: url},
         )
     )
     assert result["errors"] == {CONF_HOME_ASSISTANT_URL: "invalid_url"}
@@ -393,7 +396,7 @@ async def test_connect_through_the_options_of_an_entry_that_is_not_loaded(
     aioclient_mock.post(VERBUND_URL, json=CONNECTED)
     flow_id = await open_options(hass, mock_config_entry)
     result = await hass.config_entries.options.async_configure(
-        flow_id, {**CONNECT, CONF_CONNECT_HOME_ASSISTANT: connect}
+        flow_id, {**CONNECT, CONF_CONNECT_HOME_ASSISTANT: "read" if connect else "off"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert [user.id for user in await hus_users(hass)] == [
@@ -437,3 +440,51 @@ async def test_removing_the_entry_keeps_what_it_did_not_create(
     aioclient_mock.delete(f"{VERBUND_URL}/home_assistant", json={})
     await hass.config_entries.async_remove(entry.entry_id)
     assert await hass.auth.async_get_user(person.id) is person
+
+
+@pytest.mark.usefixtures("disable_sse")
+@pytest.mark.parametrize(
+    ("start", "mode", "allowed", "accepted"),
+    [
+        (GROUP_ID_USER, "read", False, True),
+        (GROUP_ID_READ_ONLY, "control", True, True),
+        (GROUP_ID_READ_ONLY, "control", False, False),
+        (GROUP_ID_USER, "read", False, False),
+    ],
+)
+async def test_change_access_without_a_new_token(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    start: str,
+    mode: str,
+    allowed: bool,
+    accepted: bool,
+) -> None:
+    """Keep the original user and update the rights on both sides."""
+    user = await hass.auth.async_create_system_user("Hus", group_ids=[start])
+    entry = make_entry(data={CONF_HA_USER_ID: user.id})
+    link = connection()
+    link["home_assistant"]["eigener_zugang"] = True
+    info = {**INFO_PAYLOAD, "bereich": "lesen", "freigaben": {"lesen": True, "verbinden": True}}
+    await setup_entry(hass, aioclient_mock, entry, info=info, verbund=link)
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], {"next_step_id": "access"}
+    )
+    assert form["step_id"] == "access"
+    if accepted:
+        aioclient_mock.post(VERBUND_URL, json=CONNECTED)
+    else:
+        aioclient_mock.post(VERBUND_URL, status=409, json={"fehler": "Zugang hat sich geändert."})
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: mode}
+    )
+    if accepted:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+    else:
+        assert result["errors"] == {"base": "access_failed"}
+    assert user.permissions.check_entity("light.kitchen", POLICY_CONTROL) is allowed
+    assert await hus_users(hass) == [user]
+    assert requests(aioclient_mock, "POST", "/verbund") == [
+        {"app": "home_assistant", "nur_lesen": mode == "read"}
+    ]

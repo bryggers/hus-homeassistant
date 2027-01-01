@@ -1,4 +1,15 @@
 {
+  "intent": {
+    "HusWhatIsStillOn": {
+      "description": "Answers which lights are on and which machines are running"
+    },
+    "HusWhichWindowsAreTilted": {
+      "description": "Answers which windows are tilted"
+    },
+    "HusCanLeaveHouse": {
+      "description": "Checks whether the house is ready to leave and explains what needs attention"
+    }
+  },
   "config": {
     "step": {
       "user": {
@@ -10,12 +21,12 @@
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Hus, for example {example_url}",
-          "api_key": "Alternatively, create a key in Hus under Einstellungen › Technik › Schlüssel für Programme. Choose “schalten und lesen”."
+          "api_key": "Create a Home Assistant key in Hus under Einstellungen › Technik › Schlüssel für Programme."
         }
       },
       "pair": {
         "title": "Approve the connection in Hus",
-        "description": "[Open Hus]({url}) and compare the number with **{user_code}**. Select **Erlauben** (allow) only if the numbers match. Then continue here.\n\nIf you use a different address in your browser, open Hus there and enter the number under **Home Assistant**. It is valid for five minutes."
+        "description": "[Open Hus]({url}) and compare the number with **{user_code}**. If they match, choose permissions and select **Erlauben** (allow). Then continue here.\n\nIf you use a different address in your browser, enter the number under **Home Assistant** in Hus. It expires after five minutes."
       },
       "hassio_confirm": {
         "title": "Hus app found",
@@ -23,13 +34,13 @@
       },
       "connect": {
         "title": "Connect Hus to Home Assistant",
-        "description": "Hus shows and controls the house through Home Assistant, and has no working connection to it yet. It can get one now, without copying a token.\n\nWith this access, Hus can see and control everything a normal user can, including locks, gates, and alarm systems. Home Assistant has no finer rights for tokens.",
+        "description": "Home Assistant creates a system account named Hus without administrator rights. Removing the integration also removes this account.",
         "data": {
-          "connect_home_assistant": "Give Hus access to Home Assistant",
+          "connect_home_assistant": "Access for Hus",
           "home_assistant_url": "Address of this Home Assistant"
         },
         "data_description": {
-          "connect_home_assistant": "Creates a user \"Hus\" without administrator rights. It is removed together with this integration. Untick this if Hus belongs to another Home Assistant. You can make up for it later in the options.",
+          "connect_home_assistant": "View only lets Hus read the states of all devices. View and control also allows the actions of a regular user, including control of locks, gates and alarm systems.",
           "home_assistant_url": "Hus has to reach Home Assistant at this address."
         }
       },
@@ -40,7 +51,7 @@
           "api_key": "API key"
         },
         "data_description": {
-          "api_key": "Starts with hus_ and should be one for \"schalten und lesen\" (switch and read)."
+          "api_key": "Create a Home Assistant key in Hus under Einstellungen › Technik › Schlüssel für Programme."
         }
       },
       "reconfigure": {
@@ -52,7 +63,7 @@
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Hus, for example {example_url}",
-          "api_key": "Starts with hus_. With the scope \"lesen\", Home Assistant can show everything, but not start routines or move covers."
+          "api_key": "Create a Home Assistant key in Hus under Einstellungen › Technik › Schlüssel für Programme."
         }
       }
     },
@@ -66,9 +77,9 @@
       "redirected_reauth": "The address of Hus redirects. Under Reconfigure, enter the one it leads to, usually with https instead of http.",
       "not_hus": "There is no Hus at this address, or it is too old for this integration. A login page in front of Hus is in the way as well.",
       "unknown": "Unexpected error. The log has the details.",
-      "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
-      "home_assistant_conflict": "Hus already has access to a Home Assistant. Disconnect it in Hus first, or untick the box to skip this. Hus says: {reason}",
-      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}",
+      "home_assistant_not_found": "Hus could not reach Home Assistant. Check the address or select Connect later. {reason}",
+      "home_assistant_conflict": "Hus is already connected. Disconnect it in Hus first or select Connect later. {reason}",
+      "home_assistant_failed": "Hus refused the connection. Check the permissions in Hus or select Connect later. {reason}",
       "pair_pending": "Still waiting for approval. Compare the number in Hus and select “Erlauben” (allow), then continue here.",
       "pair_expired": "The request expired, was declined or has already been used. Leave the API key blank to request a new number.",
       "pair_denied": "Hus could not create a key. Check your permissions and the number of keys in Hus.",
@@ -96,7 +107,8 @@
         "title": "Hus options",
         "menu_options": {
           "connect": "Connect Hus to Home Assistant",
-          "settings": "Settings"
+          "settings": "Settings",
+          "access": "Access for Hus"
         }
       },
       "settings": {
@@ -110,14 +122,21 @@
       },
       "connect": {
         "title": "Connect Hus to Home Assistant",
-        "description": "Hus shows and controls the house through Home Assistant, and has no working connection to it. It can get one now, without copying a token.\n\nWith this access, Hus can see and control everything a normal user can, including locks, gates, and alarm systems. Home Assistant has no finer rights for tokens.",
+        "description": "Home Assistant creates a system account named Hus without administrator rights. Removing the integration also removes this account.",
         "data": {
-          "connect_home_assistant": "Give Hus access to Home Assistant",
+          "connect_home_assistant": "Access for Hus",
           "home_assistant_url": "Address of this Home Assistant"
         },
         "data_description": {
-          "connect_home_assistant": "Creates a user \"Hus\" without administrator rights. It is removed together with this integration.",
+          "connect_home_assistant": "View only lets Hus read the states of all devices. View and control also allows the actions of a regular user, including control of locks, gates and alarm systems.",
           "home_assistant_url": "Hus has to reach Home Assistant at this address."
+        }
+      },
+      "access": {
+        "title": "Access for Hus",
+        "description": "View only lets Hus read the states of all devices. View and control also allows the actions of a regular user, including control of locks, gates and alarm systems.",
+        "data": {
+          "connect_home_assistant": "Access for Hus"
         }
       }
     },
@@ -125,13 +144,45 @@
       "cannot_connect": "Hus does not answer. Check the address and the network.",
       "invalid_auth": "Hus rejected the API key.",
       "invalid_url": "Enter a complete address that starts with http:// or https://.",
-      "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
-      "home_assistant_conflict": "Hus already has access to a Home Assistant. Disconnect it in Hus first, or untick the box to skip this. Hus says: {reason}",
-      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}"
+      "home_assistant_not_found": "Hus could not reach Home Assistant. Check the address or select Connect later. {reason}",
+      "home_assistant_conflict": "Hus is already connected. Disconnect it in Hus first or select Connect later. {reason}",
+      "home_assistant_failed": "Hus refused the connection. Check the permissions in Hus or select Connect later. {reason}",
+      "access_failed": "Hus could not confirm the change. Check the connection and the return connection permission in Hus and try again. {reason}"
     }
   },
   "entity": {
     "binary_sensor": {
+      "house_ready_to_leave": {
+        "name": "House ready to leave",
+        "state_attributes": {
+          "open": {
+            "name": "Open"
+          },
+          "tilted": {
+            "name": "Tilted"
+          },
+          "unlocked": {
+            "name": "Not locked"
+          },
+          "not_reporting": {
+            "name": "Not reporting"
+          },
+          "lock_door_open": {
+            "name": "Door with lock open"
+          }
+        }
+      },
+      "house_state_uncertain": {
+        "name": "House state uncertain",
+        "state_attributes": {
+          "not_reporting": {
+            "name": "Not reporting"
+          }
+        }
+      },
+      "machine_running": {
+        "name": "{machine} running"
+      },
       "something_open": {
         "name": "Something open",
         "state_attributes": {
@@ -216,6 +267,62 @@
       }
     },
     "sensor": {
+      "tilted_windows": {
+        "name": "Tilted windows",
+        "state_attributes": {
+          "openings": {
+            "name": "Openings"
+          }
+        }
+      },
+      "open_exterior_doors": {
+        "name": "Open exterior doors",
+        "state_attributes": {
+          "openings": {
+            "name": "Openings"
+          }
+        }
+      },
+      "open_gates": {
+        "name": "Open gates",
+        "state_attributes": {
+          "openings": {
+            "name": "Openings"
+          }
+        }
+      },
+      "unlocked_locks": {
+        "name": "Unlocked locks",
+        "state_attributes": {
+          "unlocked": {
+            "name": "Not locked"
+          }
+        }
+      },
+      "longest_opening_duration": {
+        "name": "Longest opening duration",
+        "state_attributes": {
+          "openings": {
+            "name": "Openings"
+          }
+        }
+      },
+      "running_machines": {
+        "name": "Running machines",
+        "state_attributes": {
+          "machines": {
+            "name": "Machines"
+          }
+        }
+      },
+      "running_routines": {
+        "name": "Running routines",
+        "state_attributes": {
+          "routines": {
+            "name": "Routines"
+          }
+        }
+      },
       "finish_time": {
         "name": "{machine} finish time",
         "state_attributes": {
@@ -370,10 +477,6 @@
       "title": "{name} rejected the API key",
       "description": "Hus at {url} no longer accepts the API key. Create a new one in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and enter it under Settings > Devices & services > Hus."
     },
-    "read_only": {
-      "title": "The API key of {name} may only read",
-      "description": "Home Assistant wanted to start a routine or move covers, but the API key for Hus at {url} may only read. Create one for \"schalten und lesen\" (switch and read) in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and enter it under Settings > Devices & services > Hus > Reconfigure."
-    },
     "instance_unreachable": {
       "title": "{name} cannot be reached",
       "description": "Home Assistant has tried several times to reach Hus at {url}. Check whether Hus is running, and whether the address is still right. You can change it under Settings > Devices & services > Hus > Reconfigure."
@@ -386,9 +489,6 @@
   "exceptions": {
     "invalid_auth": {
       "message": "Hus rejected the API key."
-    },
-    "read_only": {
-      "message": "The API key for Hus may only read. Create one for \"schalten und lesen\" (switch and read) and enter it through Reconfigure."
     },
     "cannot_connect": {
       "message": "Hus does not answer."
@@ -413,6 +513,21 @@
     },
     "area_refused": {
       "message": "Hus did not move the covers in {area}: {error}"
+    },
+    "display_only": {
+      "message": "Hus can only display states. Check the integration access mode and the settings in Hus."
+    },
+    "permission_denied": {
+      "message": "This action is disabled. Check this connection’s permissions in Hus under Einstellungen › Technik › Freigaben."
+    }
+  },
+  "selector": {
+    "hus_access": {
+      "options": {
+        "off": "Connect later",
+        "read": "View only",
+        "control": "View and control"
+      }
     }
   }
 }

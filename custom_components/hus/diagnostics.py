@@ -62,7 +62,6 @@ async def async_get_config_entry_diagnostics(
             {
                 "stand": routine.stand,
                 "wartet": routine.wartet,
-                "gestartet_am": routine.gestartet_am,
                 "checks_by_state": Counter(str(check.stand) for check in routine.punkte),
                 "zuletzt": routine.zuletzt.stand if routine.zuletzt is not None else None,
             }

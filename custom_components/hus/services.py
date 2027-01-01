@@ -182,7 +182,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
     ) -> None:
         async def _handle(call: ServiceCall) -> ServiceResponse:
             coordinator = _get_coordinator(hass, call.data.get(ATTR_ENTRY_ID))
-            with translated_errors(coordinator):
+            permission = {
+                SERVICE_GET_STATUS: "lesen",
+                SERVICE_RUN_ROUTINE: "ablaeufe",
+                SERVICE_RETRY_ROUTINE: "ablaeufe",
+                SERVICE_SET_COVERS: "rolllaeden",
+            }[name]
+            if not coordinator.data.info.allows(permission):
+                raise _invalid("permission_denied")
+            if permission != "lesen" and not coordinator.data.info.funktionen.schalten:
+                raise _invalid("display_only")
+            with translated_errors():
                 return await handler(coordinator, call)
 
         hass.services.async_register(

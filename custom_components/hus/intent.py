@@ -27,6 +27,14 @@ from .const import (
 )
 from .coordinator import HusConfigEntry
 from .entity import machine_key
+from .house_status import (
+    WINDOW_KINDS,
+    departure_status,
+    machine_running_key,
+    missing_openings,
+    openings_unknown,
+    tilted_windows,
+)
 from .matching import by_speech, normalize, spoken_names
 from .models import HusCheck, HusHouse, HusMachine, HusRoutine
 
@@ -34,6 +42,10 @@ if TYPE_CHECKING:
     from hassil.recognize import RecognizeResult
 
     from homeassistant.components.conversation import ConversationInput
+
+INTENT_WHAT_IS_STILL_ON: Final = "HusWhatIsStillOn"
+INTENT_WHICH_WINDOWS_ARE_TILTED: Final = "HusWhichWindowsAreTilted"
+INTENT_CAN_LEAVE_HOUSE: Final = "HusCanLeaveHouse"
 
 SLOT_ROUTINE: Final = "routine"
 MAX_SPOKEN_NAMES: Final = 5
@@ -69,6 +81,19 @@ SENTENCES_ROUTINE: dict[str, list[str]] = {
     ],
 }
 
+SENTENCES_STILL_ON: dict[str, list[str]] = {
+    "de": ["was ist (noch|noch alles) an", "was läuft [zu hause|im haus] noch"],
+    "en": ["(what is|what's) still on", "(what is|what's) still running [at home|in the house]"],
+}
+SENTENCES_TILTED_WINDOWS: dict[str, list[str]] = {
+    "de": ["welche fenster sind [noch] gekippt"],
+    "en": ["which windows are [still] tilted"],
+}
+SENTENCES_CAN_LEAVE: dict[str, list[str]] = {
+    "de": ["kann ich [jetzt] (das haus verlassen|aus dem haus gehen)"],
+    "en": ["can i [now] leave (the house|home)"],
+}
+
 SENTENCES_MACHINE: dict[str, list[str]] = {
     "de": ["wann (ist|wird) [die|der|das] {name} fertig"],
     "en": ["when (is|will) [the] {name} [be] (done|finished)", "when will [the] {name} finish"],
@@ -80,6 +105,18 @@ _MACHINE_NAMES = {
 }
 
 _PHRASES_DE: dict[str, str] = {
+    "light_on_one": "{names} ist an.",
+    "light_on": "{names} sind an.",
+    "machine_running_one": "{names} läuft.",
+    "machine_running": "{names} laufen.",
+    "nothing_on": "Es sind keine Lichter an und es laufen keine Maschinen.",
+    "still_on_uncertain": "Ob noch weitere Lichter an sind oder Maschinen laufen, weiß Hus nicht sicher.",
+    "no_tilted": "Kein Fenster ist gekippt.",
+    "tilted_uncertain": "Den Zustand aller Fenster kennt Hus gerade nicht.",
+    "leave_yes": "Ja.",
+    "leave_no": "Nein.",
+    "leave_uncertain": "Hus kann nicht sicher bestätigen, dass alles zu und abgeschlossen ist.",
+    "feedback_missing": "Hus fehlen Rückmeldungen.",
     "finish": "{name} ist voraussichtlich {when} fertig.",
     "no_finish": "{name} läuft, aber Hus weiß noch nicht, wann das Programm fertig ist.",
     "machine_idle": "{name} läuft gerade nicht.",
@@ -122,6 +159,18 @@ _PHRASES_DE: dict[str, str] = {
     "which": "Welchen Ablauf meinst du: {names}?",
 }
 _PHRASES_EN: dict[str, str] = {
+    "light_on_one": "{names} is on.",
+    "light_on": "{names} are on.",
+    "machine_running_one": "{names} is running.",
+    "machine_running": "{names} are running.",
+    "nothing_on": "No lights are on and no machines are running.",
+    "still_on_uncertain": "Hus cannot confirm the status of every light and machine.",
+    "no_tilted": "No windows are tilted.",
+    "tilted_uncertain": "Hus cannot confirm the status of every window.",
+    "leave_yes": "Yes.",
+    "leave_no": "No.",
+    "leave_uncertain": "Hus cannot confirm that everything is closed and locked.",
+    "feedback_missing": "Hus is missing feedback.",
     "finish": "{name} should finish {when}.",
     "no_finish": "{name} is running, but Hus does not know when it will finish.",
     "machine_idle": "{name} is not running right now.",
@@ -242,6 +291,9 @@ async def _async_ask(hass: HomeAssistant, *, about_routines: bool = False) -> _S
     if not entries:
         survey.problems.add("no_answer")
     for entry in entries:
+        if not entry.runtime_data.data.info.allows("lesen"):
+            survey.problems.add("no_access")
+            continue
         client = entry.runtime_data.client
         try:
             house = await client.async_get_house(timeout=SPEECH_TIMEOUT_SECONDS)
@@ -401,13 +453,39 @@ def _say_machine(machine: HusMachine, language: str, *, include_room: bool) -> s
     return phrases["finish"].format(name=name, when=when)
 
 
+type _CanRead = Callable[[str, str, str], bool]
+
+
+async def _async_entity_reader(hass: HomeAssistant, context: Context, assistant: str) -> _CanRead:
+    """Check that the requested entity exists, is exposed and is readable."""
+    registry = er.async_get(hass)
+    user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
+
+    def _can_read(server: str, domain: str, key: str) -> bool:
+        entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{server}_{key}")
+        return (
+            entity_id is not None
+            and hass.states.get(entity_id) is not None
+            and (
+                context.user_id is None
+                or (
+                    user is not None
+                    and user.is_active
+                    and user.permissions.check_entity(entity_id, POLICY_READ)
+                )
+            )
+            and async_should_expose(hass, assistant, entity_id)
+        )
+
+    return _can_read
+
+
 async def _async_machine_answer(
     hass: HomeAssistant, spoken: str, language: str, context: Context, assistant: str
 ) -> _Answer:
     """Only speak about finish sensors this person and assistant can read."""
     phrases = _phrases(language)
-    registry = er.async_get(hass)
-    user = await hass.auth.async_get_user(context.user_id) if context.user_id else None
+    can_read = await _async_entity_reader(hass, context, assistant)
     survey = await _async_ask(hass)
     wanted = _variants(spoken)
     matches = []
@@ -415,18 +493,7 @@ async def _async_machine_answer(
         for machine in house.maschinen:
             if not wanted.intersection(_machine_names(machine)):
                 continue
-            entity_id = registry.async_get_entity_id(
-                "sensor", DOMAIN, f"{server}_{machine_key(machine.id)}"
-            )
-            if not entity_id or not hass.states.get(entity_id):
-                continue
-            if context.user_id and (
-                not user
-                or not user.is_active
-                or not user.permissions.check_entity(entity_id, POLICY_READ)
-            ):
-                continue
-            if async_should_expose(hass, assistant, entity_id):
+            if can_read(server, "sensor", machine_key(machine.id)):
                 matches.append(machine)
     answers = [
         _say_machine(machine, language, include_room=len(matches) > 1) for machine in matches
@@ -444,6 +511,8 @@ async def async_setup_intents(hass: HomeAssistant) -> None:
     intent.async_register(hass, HusIsEverythingClosedIntentHandler())
     intent.async_register(hass, HusDidRoutineWorkIntentHandler())
     intent.async_register(hass, HusMachineFinishIntentHandler())
+    for question in HOUSE_QUESTIONS:
+        intent.async_register(hass, HusHouseQuestionIntentHandler(question))
 
 
 class HusMachineFinishIntentHandler(intent.IntentHandler):
@@ -636,6 +705,12 @@ class HusSentences:
         unregister = [
             self._async_register(_flatten(SENTENCES_EVERYTHING_CLOSED), self._async_handle_open),
             self._async_register(_flatten(SENTENCES_ROUTINE), self._async_handle_any_routine),
+            *(
+                self._async_register(
+                    _flatten(question.sentences), partial(self._async_handle_house, question)
+                )
+                for question in HOUSE_QUESTIONS
+            ),
         ]
 
         @callback
@@ -644,6 +719,13 @@ class HusSentences:
                 unsubscribe()
 
         return _unregister
+
+    async def _async_handle_house(
+        self, question: _HouseQuestion, user_input: ConversationInput, _result: RecognizeResult
+    ) -> str:
+        return await _async_house_answer(
+            self._hass, question, user_input.language, user_input.context, "conversation"
+        )
 
     async def _async_handle_open(
         self, user_input: ConversationInput, _result: RecognizeResult
@@ -661,3 +743,161 @@ class HusSentences:
     ) -> str:
         spoken = str(result.entities[SLOT_ROUTINE].value).strip()
         return await self._async_handle_routine(spoken, user_input, result)
+
+
+def _still_on(survey: _Survey, can_read: _CanRead, phrases: dict[str, str]) -> list[str]:
+    """Report what is on without declaring everything off from an incomplete view."""
+    lights: list[str] = []
+    machines: list[str] = []
+    uncertain = bool(survey.problems)
+    for server, house in survey.houses.items():
+        if can_read(server, "sensor", "lights_on"):
+            lights.extend(light.name for light in house.lichter)
+            uncertain |= house.zahlen.lichter_an != len(house.lichter) or any(
+                item.art == "licht" for item in (*house.stumm, *house.ungewiss)
+            )
+        else:
+            uncertain = True
+        for machine in house.maschinen:
+            if (
+                not can_read(server, "binary_sensor", machine_running_key(machine.id))
+                or machine.laeuft is None
+            ):
+                uncertain = True
+            elif machine.laeuft:
+                machines.append(machine.name)
+    sentences = [
+        *_about("light_on", lights, phrases),
+        *_about("machine_running", machines, phrases),
+    ]
+    if uncertain:
+        sentences.append(phrases["still_on_uncertain"])
+    elif not sentences:
+        sentences.append(phrases["nothing_on"])
+    return sentences
+
+
+def _tilted_answer(survey: _Survey, can_read: _CanRead, phrases: dict[str, str]) -> list[str]:
+    """Report known tilted windows and gaps in their feedback."""
+    tilted = []
+    missing = []
+    uncertain = bool(survey.problems)
+    for server, house in survey.houses.items():
+        if not can_read(server, "sensor", "tilted_windows"):
+            uncertain = True
+            continue
+        names = tilted_windows(house)
+        tilted.extend(names)
+        missing.extend(missing_openings(house, WINDOW_KINDS))
+        uncertain |= openings_unknown(house, WINDOW_KINDS) or len(names) != house.zahlen.gekippt
+    sentences = [*_about("tilted", tilted, phrases), *_about("silent", missing, phrases)]
+    if uncertain:
+        sentences.append(phrases["tilted_uncertain"])
+    elif not sentences:
+        sentences.append(phrases["no_tilted"])
+    return sentences
+
+
+def _can_leave(survey: _Survey, can_read: _CanRead, phrases: dict[str, str]) -> list[str]:
+    """Confirm departure only if every Hus instance gives a readable, certain verdict."""
+    opened, tilted, unlocked, missing, unknown_locks = [], [], [], [], []
+    lock_door_open = False
+    blocked = False
+    uncertain = bool(survey.problems)
+    has_locks = False
+    for server, house in survey.houses.items():
+        if not can_read(server, "binary_sensor", "house_ready_to_leave"):
+            uncertain = True
+            continue
+        status = departure_status(house)
+        opened.extend(status.open)
+        tilted.extend(status.tilted)
+        unlocked.extend(status.unlocked)
+        missing.extend(status.missing_openings)
+        unknown_locks.extend(status.missing_locks)
+        lock_door_open |= status.lock_door_open
+        blocked |= status.ready is False
+        uncertain |= status.uncertain
+        has_locks |= bool(house.schloesser)
+    reasons = [
+        *_about("open", opened, phrases),
+        *_about("tilted", tilted, phrases),
+        *_about("unlocked", unlocked, phrases),
+        *_about("silent", missing, phrases),
+        *_about("unknown_lock", unknown_locks, phrases),
+    ]
+    if lock_door_open:
+        reasons.append(phrases["lock_door_open"])
+    if uncertain and not (missing or unknown_locks):
+        reasons.append(phrases["feedback_missing"])
+    if blocked:
+        return [phrases["leave_no"], *(reasons or [phrases["not_sure"]])]
+    if uncertain:
+        return [phrases["leave_uncertain"], *reasons]
+    return [phrases["leave_yes"], phrases["closed_and_locked" if has_locks else "closed"]]
+
+
+@dataclass(frozen=True, slots=True)
+class _HouseQuestion:
+    intent_type: str
+    description: str
+    sentences: dict[str, list[str]]
+    answer: Callable[[_Survey, _CanRead, dict[str, str]], list[str]]
+
+
+HOUSE_QUESTIONS = (
+    _HouseQuestion(
+        INTENT_WHAT_IS_STILL_ON,
+        "Answers which lights are on and which machines are running",
+        SENTENCES_STILL_ON,
+        _still_on,
+    ),
+    _HouseQuestion(
+        INTENT_WHICH_WINDOWS_ARE_TILTED,
+        "Answers which windows are tilted",
+        SENTENCES_TILTED_WINDOWS,
+        _tilted_answer,
+    ),
+    _HouseQuestion(
+        INTENT_CAN_LEAVE_HOUSE,
+        "Checks whether the house is ready to leave and explains what needs attention",
+        SENTENCES_CAN_LEAVE,
+        _can_leave,
+    ),
+)
+
+
+async def _async_house_answer(
+    hass: HomeAssistant, question: _HouseQuestion, language: str, context: Context, assistant: str
+) -> str:
+    phrases = _phrases(language)
+    can_read = await _async_entity_reader(hass, context, assistant)
+    survey = await _async_ask(hass)
+    problems = [phrases[key] for key in sorted(survey.problems)]
+    if not survey.houses:
+        return " ".join(problems)
+    return " ".join([*question.answer(survey, can_read, phrases), *problems])
+
+
+class HusHouseQuestionIntentHandler(intent.IntentHandler):
+    """Answer a question about the current state of the house."""
+
+    def __init__(self, question: _HouseQuestion) -> None:
+        self.intent_type = question.intent_type
+        self.description = question.description
+        self._question = question
+
+    async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
+        """Return the house summary that this user and assistant can read."""
+        response = intent_obj.create_response()
+        response.response_type = intent.IntentResponseType.QUERY_ANSWER
+        response.async_set_speech(
+            await _async_house_answer(
+                intent_obj.hass,
+                self._question,
+                intent_obj.language,
+                intent_obj.context,
+                intent_obj.assistant or "conversation",
+            )
+        )
+        return response

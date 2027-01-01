@@ -72,6 +72,7 @@ class HusInfo:
     ha_pfad: str | None
     bereich: str | None
     funktionen: HusFeatures
+    freigaben: frozenset[str] | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HusInfo:
@@ -83,7 +84,22 @@ class HusInfo:
             link=_str(data.get("link")),
             ha_pfad=_str(data.get("ha_pfad")),
             bereich=_str(data.get("bereich")),
+            freigaben=(
+                frozenset(key for key, value in data["freigaben"].items() if value is True)
+                if data.get("freigaben") is not None
+                else None
+            ),
             funktionen=HusFeatures.from_dict(data.get("funktionen") or {}),
+        )
+
+    def allows(self, permission: str) -> bool:
+        """Use explicit grants where available, including a separate return connection."""
+        if self.freigaben is None:
+            return permission == "lesen" or (
+                permission in {"verbinden", "ablaeufe", "rolllaeden"} and self.bereich != SCOPE_READ
+            )
+        return permission in self.freigaben and (
+            permission == "verbinden" or "lesen" in self.freigaben
         )
 
     @property
@@ -254,6 +270,11 @@ class HusHouse(HusModel):
     ungewiss: list[HusSilentDevice]
     maschinen: list[HusMachine]
     zahlen: HusCounts
+
+    @classmethod
+    def hidden(cls) -> HusHouse:
+        """No snapshot when the user has withheld access to house data."""
+        return cls("gesperrt", None, None, [], [], [], [], [], [], HusCounts(0, 0, 0, 0, 0, 0))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HusHouse:
@@ -504,11 +525,16 @@ class HusConnection:
     stand: str
     # Hus runs as an app in Home Assistant and is connected on its own
     fest: bool
+    eigener_zugang: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HusConnection:
         """Parse the connection to Home Assistant."""
-        return cls(stand=str(data["stand"]), fest=bool(data.get("fest", False)))
+        return cls(
+            stand=str(data["stand"]),
+            fest=bool(data.get("fest", False)),
+            eigener_zugang=data.get("eigener_zugang") is True,
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -408,7 +408,9 @@ class HusOptionsFlow(OptionsFlowWithReload):
         if connect is None:
             return await self.async_step_settings()
         self._connect = connect
-        return self.async_show_menu(step_id="init", menu_options=["connect", "settings"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["access" if connect.editing else "connect", "settings"]
+        )
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -424,6 +426,10 @@ class HusOptionsFlow(OptionsFlowWithReload):
             ),
         )
 
+    async def async_step_access(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Change the permissions of this entry's system user."""
+        return await self.async_step_connect(user_input)
+
     async def async_step_connect(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -435,7 +441,7 @@ class HusOptionsFlow(OptionsFlowWithReload):
                 return await self._async_finish_connect()
 
         return self.async_show_form(
-            step_id="connect",
+            step_id="access" if self._connect.editing else "connect",
             data_schema=self.add_suggested_values_to_schema(self._connect.schema, user_input),
             errors=errors,
             description_placeholders={"reason": self._connect.reason},

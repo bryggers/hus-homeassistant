@@ -2,8 +2,8 @@
 
 Hus shows and switches the house through Home Assistant. It gets a user of its own for
 that, without administrator rights, so nobody has to copy a token, and the access goes
-away together with this integration. Home Assistant has no finer rights for a token:
-Hus can control everything that any other user can.
+away together with this integration. The default account can only read entity states.
+Hus also blocks service calls locally in this mode.
 """
 
 import logging
@@ -11,7 +11,8 @@ from typing import Any
 
 import probatio as vol
 
-from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.core import HomeAssistant, callback
@@ -22,7 +23,9 @@ from homeassistant.helpers.network import (
     get_url,
 )
 from homeassistant.helpers.selector import (
-    BooleanSelector,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -123,6 +126,7 @@ class ConnectStep:
         self.ha_user_id: str | None = None
         # Why Hus refused the connection, in its own words
         self.reason = ""
+        self._user: User | None = None
 
     @classmethod
     async def async_create(
@@ -135,16 +139,16 @@ class ConnectStep:
         old_user_id: str | None = None,
     ) -> ConnectStep | None:
         """Ask Hus how it is connected, return None if there is nothing to do."""
-        if info.is_read_only:
+        if not info.allows("verbinden"):
             return None
         try:
             connection = await client.async_get_connection()
         except HusApiError as err:
             _LOGGER.debug("Not offering a connection, Hus does not say if it has one: %s", err)
             return None
-        if connection.fest or connection.stand == CONNECTION_UP:
+        if connection.fest:
             return None
-        return cls(
+        step = cls(
             hass,
             client,
             is_broken=connection.stand == CONNECTION_BROKEN,
@@ -152,12 +156,46 @@ class ConnectStep:
             suggested_url=suggest_home_assistant_url(hass, is_app=is_app),
         )
 
+        if connection.stand == CONNECTION_UP:
+            if old_user_id is None or not connection.eigener_zugang:
+                return None
+            user = await hass.auth.async_get_user(old_user_id)
+            if (
+                user is None
+                or not user.system_generated
+                or user.is_admin
+                or user.name != HA_USER_NAME
+            ):
+                return None
+            step._user = user
+        return step
+
+    @property
+    def editing(self) -> bool:
+        """Whether the integration owns an active connection."""
+        return self._user is not None
+
     @property
     def schema(self) -> vol.Schema:
         """Return the form."""
+        mode = (
+            "control"
+            if self._user and any(g.id == GROUP_ID_USER for g in self._user.groups)
+            else "read"
+        )
+        access = SelectSelector(
+            SelectSelectorConfig(
+                options=["read", "control"] if self.editing else ["read", "control", "off"],
+                translation_key="hus_access",
+                mode=SelectSelectorMode.LIST,
+            )
+        )
+        field = vol.Required(CONF_CONNECT_HOME_ASSISTANT, default=mode)
+        if self.editing:
+            return vol.Schema({field: access})
         return vol.Schema(
             {
-                vol.Required(CONF_CONNECT_HOME_ASSISTANT, default=True): BooleanSelector(),
+                field: access,
                 vol.Optional(
                     CONF_HOME_ASSISTANT_URL,
                     description={"suggested_value": self._suggested_url},
@@ -167,25 +205,42 @@ class ConnectStep:
 
     async def async_submit(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Connect Hus unless the user does not want that, and return form errors."""
-        if not user_input[CONF_CONNECT_HOME_ASSISTANT]:
+        mode = user_input[CONF_CONNECT_HOME_ASSISTANT]
+        if mode == "off":
+            return {}
+        read_only = mode != "control"
+        if self._user is not None:
+            # Revoke control locally first. Grant control only after Hus confirms
+            # that this key still owns its connection.
+            if read_only:
+                await self._hass.auth.async_update_user(self._user, group_ids=[GROUP_ID_READ_ONLY])
+            try:
+                await self._client.async_update_access(read_only=read_only)
+            except HusApiError as err:
+                self.reason = err.message
+                return {"base": "access_failed"}
+            if not read_only:
+                await self._hass.auth.async_update_user(self._user, group_ids=[GROUP_ID_USER])
             return {}
         url = normalize_url(user_input.get(CONF_HOME_ASSISTANT_URL, ""))
         if url is None:
             return {CONF_HOME_ASSISTANT_URL: "invalid_url"}
         try:
-            self.ha_user_id = await self._async_connect(url)
+            self.ha_user_id = await self._async_connect(url, read_only=read_only)
         except HusApiError as err:
             self.reason = err.message
             return {CONF_HOME_ASSISTANT_URL: _error_key(err)}
         return {}
 
-    async def _async_connect(self, url: str) -> str:
+    async def _async_connect(self, url: str, *, read_only: bool) -> str:
         """Give Hus access to Home Assistant and return the ID of its new user.
 
         The user is removed again if Hus does not accept the connection.
         """
         auth = self._hass.auth
-        user = await auth.async_create_system_user(HA_USER_NAME, group_ids=[GROUP_ID_USER])
+        user = await auth.async_create_system_user(
+            HA_USER_NAME, group_ids=[GROUP_ID_READ_ONLY if read_only else GROUP_ID_USER]
+        )
         connected = False
         try:
             # System users cannot have a token of the long-lived type, but the
@@ -193,14 +248,16 @@ class ConnectStep:
             refresh_token = await auth.async_create_refresh_token(
                 user, access_token_expiration=HA_TOKEN_EXPIRATION
             )
-            await self._async_hand_over(url, auth.async_create_access_token(refresh_token))
+            await self._async_hand_over(
+                url, auth.async_create_access_token(refresh_token), read_only=read_only
+            )
             connected = True
         finally:
             if not connected:
                 await auth.async_remove_user(user)
         return user.id
 
-    async def _async_hand_over(self, url: str, access_token: str) -> None:
+    async def _async_hand_over(self, url: str, access_token: str, *, read_only: bool) -> None:
         """Send address and token to Hus, in place of a broken connection.
 
         Hus itself only replaces a connection whose token is no longer valid. If this
@@ -208,9 +265,11 @@ class ConnectStep:
         """
         connect = self._client.async_connect_home_assistant
         try:
-            await connect(url=url, access_token=access_token, replace=self._is_broken)
+            await connect(
+                url=url, access_token=access_token, read_only=read_only, replace=self._is_broken
+            )
         except HusConflictError:
             if not (self._is_broken and self._is_ours):
                 raise
             await self._client.async_disconnect_home_assistant()
-            await connect(url=url, access_token=access_token)
+            await connect(url=url, access_token=access_token, read_only=read_only)

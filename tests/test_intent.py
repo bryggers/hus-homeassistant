@@ -21,9 +21,15 @@ from custom_components.hus.const import (
     INTENT_MACHINE_FINISH,
 )
 from custom_components.hus.intent import (
+    INTENT_CAN_LEAVE_HOUSE,
+    INTENT_WHAT_IS_STILL_ON,
+    INTENT_WHICH_WINDOWS_ARE_TILTED,
+    SENTENCES_CAN_LEAVE,
     SENTENCES_EVERYTHING_CLOSED,
     SENTENCES_ROUTINE,
     SENTENCES_ROUTINE_BY_NAME,
+    SENTENCES_STILL_ON,
+    SENTENCES_TILTED_WINDOWS,
 )
 from custom_components.hus.matching import by_speech
 from custom_components.hus.models import HusRoutine
@@ -572,7 +578,14 @@ def our_sentences(language: str) -> list[str]:
     """Return the sentence templates of a language with the name of a routine."""
     return [
         sentence.replace("{name}", "ins bett gehen")
-        for group in (SENTENCES_EVERYTHING_CLOSED, SENTENCES_ROUTINE, SENTENCES_ROUTINE_BY_NAME)
+        for group in (
+            SENTENCES_EVERYTHING_CLOSED,
+            SENTENCES_ROUTINE,
+            SENTENCES_ROUTINE_BY_NAME,
+            SENTENCES_CAN_LEAVE,
+            SENTENCES_STILL_ON,
+            SENTENCES_TILTED_WINDOWS,
+        )
         for sentence in group[language]
     ]
 
@@ -805,3 +818,105 @@ async def test_dishwasher_assist(
     )
     async_expose_entity(hass, "conversation", "sensor.hus_willi_finish_time", True)
     assert expected in await say(hass, "Wann ist die Spülmaschine fertig?")
+
+
+async def test_new_assist_questions(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        haus=house(
+            opening("Dachfenster", "gekippt"),
+            lights=("Leselampe",),
+            maschinen=[{**WASHER, "fertig_um": None}],
+            uncertain=(silent("Hoftor", "tor"),),
+        ),
+    )
+    for entity in (
+        "sensor.hus_lights_on",
+        "binary_sensor.hus_willi_running",
+        "sensor.hus_tilted_windows",
+        "binary_sensor.hus_house_ready_to_leave",
+    ):
+        async_expose_entity(hass, "conversation", entity, True)
+    for question, language in (("Was ist noch an?", "de"), ("What's still on?", "en")):
+        answer = await say(hass, question, language)
+        assert "Leselampe" in answer
+        assert "Willi" in answer
+    assert "Dachfenster" in await say(hass, "Welche Fenster sind gekippt?")
+    assert "Dachfenster" in await say(hass, "Which windows are tilted?", "en")
+    for question, language in (
+        ("Kann ich das Haus verlassen?", "de"),
+        ("Can I leave the house?", "en"),
+    ):
+        answer = await say(hass, question, language)
+        assert "Dachfenster" in answer
+        assert "Hoftor" in answer
+
+    async_expose_entity(hass, "conversation", "binary_sensor.hus_willi_running", False)
+    assert "Willi" not in await say(hass, "Was ist noch an?")
+    async_expose_entity(hass, "conversation", "sensor.hus_tilted_windows", False)
+    assert "Dachfenster" not in await say(hass, "Welche Fenster sind gekippt?")
+
+    await refresh(hass, aioclient_mock, mock_config_entry, haus=HOUSE_CLOSED)
+    assert (await say(hass, "Can I leave the house?", "en")).startswith("Yes")
+    await refresh(
+        hass, aioclient_mock, mock_config_entry, haus=house(locks=(lock("Haustür", None),))
+    )
+    missing_lock = await say(hass, "Can I leave the house?", "en")
+    assert not missing_lock.startswith("Yes")
+    assert "Haustür" in missing_lock
+    await refresh(hass, aioclient_mock, mock_config_entry, haus=HOUSE_DISCONNECTED)
+    assert "not connected" in await say(hass, "Can I leave the house?", "en")
+
+
+@pytest.mark.parametrize(
+    ("intent_type", "name", "entities"),
+    [
+        (INTENT_CAN_LEAVE_HOUSE, "Dachfenster", ["binary_sensor.hus_house_ready_to_leave"]),
+        (INTENT_WHICH_WINDOWS_ARE_TILTED, "Dachfenster", ["sensor.hus_tilted_windows"]),
+        (
+            INTENT_WHAT_IS_STILL_ON,
+            "Leselampe",
+            ["sensor.hus_lights_on", "binary_sensor.hus_willi_running"],
+        ),
+    ],
+)
+async def test_house_question_read_permissions(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    intent_type: str,
+    name: str,
+    entities: list[str],
+) -> None:
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        haus=house(opening("Dachfenster", "gekippt"), lights=("Leselampe",), maschinen=[WASHER]),
+    )
+    user = MockUser().add_to_hass(hass)
+    for entity in entities:
+        async_expose_entity(hass, "conversation", entity, True)
+        async_expose_entity(hass, "other", entity, False)
+
+    async def ask(assistant: str = "conversation") -> str:
+        response = await intent.async_handle(
+            hass,
+            "test",
+            intent_type,
+            None,
+            context=Context(user_id=user.id),
+            assistant=assistant,
+            language="en",
+        )
+        return str(response.speech["plain"]["speech"])
+
+    user.mock_policy({})
+    assert name not in await ask()
+    user.mock_policy({"entities": True})
+    assert name not in await ask("other")
+    assert name in await ask()

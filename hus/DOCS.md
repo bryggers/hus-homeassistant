@@ -16,6 +16,8 @@ To use Hus in automations and with Assist, also set up the integration:
 1. Restart Home Assistant once. The app has copied the integration into your configuration folder, and Home Assistant finds it with the next start.
 2. Go to **Settings > Devices & services**. **Hus** is listed as discovered, and you only have to confirm it.
 
+The discovered integration starts with read access. Open **Einstellungen › Technik › Freigaben** in Hus to allow routines, covers, security events, passkey changes or names for this connection. The app itself uses the Supervisor connection. The return connection modes are for separate Hus servers such as Docker.
+
 If you manage the integration with the Marketplace, turn off `install_integration` before that.
 
 An update of the app can bring a new version of the integration. Restart Home Assistant once afterward. Until then it keeps using the old one. The log of the app says whether the integration was replaced.

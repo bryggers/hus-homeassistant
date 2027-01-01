@@ -34,8 +34,8 @@ from homeassistant.setup import async_setup_component
 
 from .conftest import (
     API_KEY,
+    FULL_INFO,
     HOUSE_DISCONNECTED,
-    INFO_PAYLOAD,
     INSTANCE_ID,
     check,
     get_state,
@@ -114,7 +114,7 @@ class FakeHus:
 
         app = web.Application(middlewares=[_check_request])
         for path, get_payload in {
-            "info": lambda: INFO_PAYLOAD,
+            "info": lambda: FULL_INFO,
             "haus": self._house,
             "ablaeufe": lambda: {"ablaeufe": [self._routine()] if self.home_assistant else []},
             "ablaeufe/gute-nacht": lambda: {"ablauf": self._routine()},
@@ -343,7 +343,7 @@ async def test_from_setup_to_removal(
     )
     assert result["step_id"] == "connect"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: ha_url}
+        result["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: "control", CONF_HOME_ASSISTANT_URL: ha_url}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
@@ -430,7 +430,7 @@ async def test_forms_in_the_browser(
     form = await _send(f"flow/{form['flow_id']}", **{CONF_URL: hus_url, CONF_API_KEY: API_KEY})
     assert form["step_id"] == "connect"
     assert list(_fields(form)) == [CONF_CONNECT_HOME_ASSISTANT, CONF_HOME_ASSISTANT_URL]
-    result = await _send(f"flow/{form['flow_id']}", **{CONF_CONNECT_HOME_ASSISTANT: False})
+    result = await _send(f"flow/{form['flow_id']}", **{CONF_CONNECT_HOME_ASSISTANT: "off"})
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     [entry] = hass.config_entries.async_entries(DOMAIN)
@@ -443,7 +443,7 @@ async def test_forms_in_the_browser(
     assert list(_fields(form)) == [CONF_CONNECT_HOME_ASSISTANT, CONF_HOME_ASSISTANT_URL]
     result = await _send(
         f"options/flow/{form['flow_id']}",
-        **{CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: ha_url},
+        **{CONF_CONNECT_HOME_ASSISTANT: "control", CONF_HOME_ASSISTANT_URL: ha_url},
     )
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
@@ -475,9 +475,35 @@ async def test_hus_does_not_reach_home_assistant(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         # Something answers there, but it is Hus itself
-        {CONF_CONNECT_HOME_ASSISTANT: True, CONF_HOME_ASSISTANT_URL: hus_url},
+        {CONF_CONNECT_HOME_ASSISTANT: "control", CONF_HOME_ASSISTANT_URL: hus_url},
     )
     assert result["errors"] == {CONF_HOME_ASSISTANT_URL: "home_assistant_not_found"}
     assert result["description_placeholders"] == {"reason": "Hier antwortet niemand."}
     assert hus.home_assistant is None
     assert await hass.auth.async_get_users() == users
+
+
+async def test_view_only_cannot_control_a_device(
+    hass: HomeAssistant, hus: FakeHus, hus_url: str, ha_url: str
+) -> None:
+    """Let Home Assistant itself check the new user's actual access token."""
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+        data={CONF_URL: hus_url, CONF_API_KEY: API_KEY},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: "read", CONF_HOME_ASSISTANT_URL: ha_url}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    try:
+        assert hus.home_assistant is not None
+        assert hus.answers["states"]
+        assert hus.answers["state changes"]
+        answer = await hus.home_assistant.ask(
+            "call_service", domain="input_boolean", service="turn_on", target={"entity_id": CAMERAS}
+        )
+        assert not answer["success"]
+        assert (await hus.home_assistant.states())[CAMERAS] == "off"
+    finally:
+        await hass.config_entries.async_remove(result["result"].entry_id)

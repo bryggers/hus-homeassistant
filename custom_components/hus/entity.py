@@ -63,6 +63,11 @@ class HusEntity(CoordinatorEntity[HusCoordinator]):
 
     _attr_has_entity_name = True
 
+    @property
+    def available(self) -> bool:
+        """House entities need permission to read the house."""
+        return super().available and self.coordinator.data.info.allows("lesen")
+
     def __init__(self, coordinator: HusCoordinator, description: EntityDescription) -> None:
         """Initialize the Hus entity."""
         super().__init__(coordinator)

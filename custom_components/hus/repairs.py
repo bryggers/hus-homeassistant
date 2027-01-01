@@ -9,7 +9,6 @@ from .const import (
     DOMAIN,
     REPAIR_AUTH_FAILED_PREFIX,
     REPAIR_DISCONNECTED_PREFIX,
-    REPAIR_READ_ONLY_PREFIX,
     REPAIR_UNREACHABLE_PREFIX,
 )
 
@@ -17,11 +16,6 @@ from .const import (
 def auth_issue_id(entry_id: str) -> str:
     """Return the repair issue ID for a rejected API key."""
     return f"{REPAIR_AUTH_FAILED_PREFIX}{entry_id}"
-
-
-def read_only_issue_id(entry_id: str) -> str:
-    """Return the repair issue ID for an API key that may do too little."""
-    return f"{REPAIR_READ_ONLY_PREFIX}{entry_id}"
 
 
 def unreachable_issue_id(entry_id: str) -> str:
@@ -62,13 +56,6 @@ def create_auth_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     _create_issue(hass, entry, auth_issue_id(entry.entry_id), "auth_failed", ir.IssueSeverity.ERROR)
 
 
-def create_read_only_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Create or update a repair issue when something needs more than reading."""
-    _create_issue(
-        hass, entry, read_only_issue_id(entry.entry_id), "read_only", ir.IssueSeverity.WARNING
-    )
-
-
 def create_unreachable_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Create or update a repair issue when Hus is unreachable."""
     _create_issue(
@@ -91,12 +78,10 @@ def create_disconnected_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     )
 
 
-def clear_contact_issues(hass: HomeAssistant, entry_id: str, *, may_write: bool) -> None:
+def clear_contact_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Remove the repair issues that are settled once Hus has answered."""
     ir.async_delete_issue(hass, DOMAIN, auth_issue_id(entry_id))
     ir.async_delete_issue(hass, DOMAIN, unreachable_issue_id(entry_id))
-    if may_write:
-        ir.async_delete_issue(hass, DOMAIN, read_only_issue_id(entry_id))
 
 
 def clear_disconnected_issue(hass: HomeAssistant, entry_id: str) -> None:
@@ -106,5 +91,5 @@ def clear_disconnected_issue(hass: HomeAssistant, entry_id: str) -> None:
 
 def clear_entry_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all repair issues associated with a config entry."""
-    clear_contact_issues(hass, entry_id, may_write=True)
+    clear_contact_issues(hass, entry_id)
     clear_disconnected_issue(hass, entry_id)

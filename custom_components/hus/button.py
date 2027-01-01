@@ -46,7 +46,9 @@ async def async_setup_entry(
 def _can_switch(coordinator: HusCoordinator) -> bool:
     """Return whether Hus can switch anything right now."""
     data = coordinator.data
-    return data.house.is_connected and data.info.funktionen.schalten
+    return (
+        data.info.allows("ablaeufe") and data.house.is_connected and data.info.funktionen.schalten
+    )
 
 
 class HusStartRoutineButton(HusRoutineEntity, ButtonEntity):
@@ -59,7 +61,7 @@ class HusStartRoutineButton(HusRoutineEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Start the routine, its sensor says how it goes."""
-        with translated_errors(self.coordinator):
+        with translated_errors():
             await self.coordinator.client.async_start_routine(self._routine_id)
         await self.coordinator.async_refresh_parts(HusPart.ROUTINES)
 
@@ -73,14 +75,16 @@ class HusRetryButton(HusEntity, ButtonEntity):
         return (
             super().available
             and _can_switch(self.coordinator)
-            and bool(self.coordinator.data.stuck_routines)
+            and any(not routine.nur_in_hus for routine in self.coordinator.data.stuck_routines)
         )
 
     async def async_press(self) -> None:
         """Try again what is stuck, in all routines."""
         refusal: HusApiError | None = None
-        with translated_errors(self.coordinator):
+        with translated_errors():
             for routine in self.coordinator.data.stuck_routines:
+                if routine.nur_in_hus:
+                    continue
                 try:
                     await self.coordinator.client.async_retry_routine(routine.id)
                 except HusConflictError:

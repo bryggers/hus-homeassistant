@@ -74,17 +74,22 @@ If you already run Hus on your own server, for example in Docker, you can connec
 
 1. Enter the address Home Assistant uses to reach Hus, for example `https://hus.example.net`. Leave **API key** blank.
 2. Open the link in Home Assistant. If you use a different address in your browser, open Hus there and enter the six-digit number under **Home Assistant**.
-3. Compare the numbers. Only if they match, select **Erlauben** (allow) in Hus. Then continue in Home Assistant. The number expires after five minutes.
+3. Compare the six-digit numbers. If they match, choose the permissions in Hus and select **Erlauben** (allow). The number expires after five minutes. If Hus still needs a connection back to Home Assistant, enable **Rückverbindung erlauben** (allow return connection).
+4. Continue in Home Assistant. For a new return connection, choose **View only**, **View and control**, or **Connect later**.
 
-If your version of Hus does not support approval, update it or enter an API key starting with `hus_` in step 1. Create it in Hus under **Einstellungen › Technik › Schlüssel für Programme** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
+#### What Home Assistant can do in Hus
+
+New connections can read the house overview, machines and routines. In Hus, open **Einstellungen › Technik › Freigaben** to change permissions for a connection. Enabling routines permits starting and retrying unprotected routines. The separate covers permission permits movement by room or for the whole house. Turning off read access disables these actions and stops sharing house data. The integration keeps its connection so that access can be restored.
+
+Access to the activity log, passkey changes and people's names is off by default. Each has its own switch. Hus keeps its local log for 90 days. The settings only affect data sent from now on.
+
+For manual setup, create a **Home Assistant** key under **Einstellungen › Technik › Schlüssel für Programme** and enter it in step 1. Update both Hus and the integration to get individual permissions. Existing paired keys keep access to routines and covers if they could already control them. Use a separate key for unrelated scripts.
 
 #### Access to Home Assistant
 
-If Hus has no working connection to Home Assistant yet, the setup offers to make one. You find the same step later under **Configure**, as long as Hus is not connected.
+For Docker, the return connection creates a dedicated system user named Hus. **View only** allows reading all device states. Hus blocks service calls and uses read APIs for calendar events and weather forecasts. **View and control** grants regular user permissions, including for locks, gates and alarm systems. Hus asks for a passkey for protected actions.
 
-The integration then creates a user called "Hus" that is not an administrator, and gives Hus an access token for it. Hus needs an address at which it reaches Home Assistant. The suggestion usually fits, but a Hus server in another network may need a different one. The user is deleted together with the integration, and the token stops working.
-
-With this token, Hus can see and control everything a normal user can, including locks, gates, and alarm systems. Home Assistant has no finer rights for tokens. Hus itself asks for Face ID before it unlocks or opens something.
+The address must work from the Hus container. To connect later or change the mode, enable **Rückverbindung erlauben** in Hus and open **Settings > Devices & services > Hus > Configure**. Removing that permission leaves an existing connection in place. Disconnect it in Hus under **Technik › Adresse und Token**. Removing the integration removes its system user. The Supervisor connection and manually configured accounts keep their existing permissions.
 
 #### Options
 
@@ -100,6 +105,12 @@ Everything belongs to one device per Hus server.
 |---|---|
 | Binary sensor **Something open** | Unknown if nothing is known to be open, but a door or window does not report. The attributes `open`, `tilted`, and `not_reporting` contain names. A door with a lock counts even if its contact is hidden in Hus. If that one does not report, `not_reporting` does not name it. |
 | Binary sensor **Locks** | On while something is not locked, or while a door with a lock stands open. Unknown if a lock, or the contact at its door, does not report. With `unlocked` and `not_reporting`. Only there if Hus has a lock. |
+| Binary sensor **House ready to leave** | On only when the monitored openings are closed and locks are secure. A known problem means off. Missing feedback alone means unknown. Details include `open`, `tilted`, `unlocked`, `not_reporting` and `lock_door_open`. |
+| Binary sensor **House state uncertain** | On when a relevant door, window, gate or lock lacks reliable feedback or the connection is lost. Can be on alongside a known problem. |
+| Sensors **Tilted windows**, **Open exterior doors**, **Open gates**, **Unlocked locks** | Counts and names in `openings` or `unlocked`. An incomplete count is unknown. |
+| Sensor **Longest opening duration** | Whole minutes since the oldest opening (`unit_of_measurement` is `min`), recalculated every minute. Zero when closed, unknown when the start time is missing. |
+| Sensors **Running machines**, **Running routines** | Counts with names in `machines` and `routines` |
+| Binary sensor **Running** for each machine | Shows whether the cycle is running even without an end time. |
 | Binary sensor **Routine stuck** | With `routines` and `stuck` |
 | Sensors **Open doors and windows**, **Lights on**, **Devices not reporting** | Numbers, with the names in `openings`, `lights`, and `devices` |
 | A **Finish time** sensor for each washing machine, dryer, and dishwasher | When the current cycle should end |
@@ -111,7 +122,7 @@ Everything belongs to one device per Hus server.
 
 Lists of names end after ten.
 
-Add **Finish time** to a dashboard or choose it as the time trigger of an automation. The time can change during the cycle. A trigger at that time is an estimate. To act when the machine stops, watch the attribute `running` change from true to false.
+Add **Finish time** to a dashboard or choose it as the time trigger of an automation. The time can change during the cycle. A trigger at that time is an estimate. To act when the machine stops, use the **Running** sensor changing from on to off.
 
 The time is `unknown` when the machine is idle or has no estimate. In that case, `running` tells you whether a cycle is in progress, or is empty if Hus cannot tell. A rough estimate has `approximate` set to true. The other attributes are `machine_id`, `room`, and `kind` (`waschmaschine`, `trockner`, or `spuelmaschine`). Older Hus servers that do not send `maschinen` have no finish sensors.
 
@@ -128,7 +139,7 @@ Activity is what the log in Hus shows: somebody has done something through Hus. 
 
 All details are attributes of the event entity, with the German names of the Hus API: `text`, `wer` (who), `geraet` (device), and `am` (when), or for a routine `name`, `haengt` (what is stuck), `wer`, and `gestartet_am`. If Hus is told to keep names to itself (**Einstellungen › Technik**), `wer` is empty.
 
-The same data is fired on the event bus as `hus_event`, with `event_type` set to `protokoll` or `ablauf`, and with `entry_id` and `instance_id`.
+The event bus receives only `id`, `art` or `stand`, `event_type` (`protokoll` or `ablauf`), `entry_id` and `instance_id` in `hus_event`. Use the live event entity for details. Recorder excludes personal names, device lists and event details from entity history. Existing history and data copied by automations are unaffected.
 
 ### Actions
 
@@ -147,6 +158,9 @@ The responses contain the fields of the [Hus API](https://github.com/bryggers/hu
 
 These sentences work with the assistant built into Home Assistant, in English and German:
 
+- "What is still on?"
+- "Which windows are tilted?"
+- "Can I leave the house?"
 - "Is everything closed?"
 - "Is anything still open?"
 - "When will the washing machine finish?" or "When is the dryer in the basement done?"
@@ -156,7 +170,9 @@ The answer names everything that is open, tilted, not locked, or not reporting. 
 
 Expose the **Finish time** sensor to Assist under **Settings > Voice assistants > Expose**. You can ask by the name in Hus, too. If several machines match, Assist gives the answer for each one you can read.
 
-For your own sentences there are the intents `HusIsEverythingClosed`, `HusMachineFinish` (with the slot `machine`), and `HusDidRoutineWork` (with the slot `routine`).
+Expose **Lights on** and the individual **Running** sensors for the first question, **Tilted windows** for the second and **House ready to leave** for the third. The intents are `HusWhatIsStillOn`, `HusWhichWindowsAreTilted` and `HusCanLeaveHouse`.
+
+For your own sentences there are also the intents `HusIsEverythingClosed`, `HusMachineFinish` (with the slot `machine`), and `HusDidRoutineWork` (with the slot `routine`).
 
 ### Examples
 
@@ -223,7 +239,7 @@ actions:
 - **"This address redirects"**: Often from http to https. The integration does not follow, because the key would get lost on the way.
 - **"Hus did not reach Home Assistant at this address"**: The address has to work from the Hus server, not from your browser. If Hus runs in a container, `localhost` and names ending in `.local` do not work there.
 - **"Hus is not connected to Home Assistant"**: Open **Configure**. If the connection is broken, it is offered again. If Hus says that it already has access, somebody has entered that in Hus. Disconnect it there first.
-- **"The API key of Hus may only read"**: Create a key for **schalten und lesen** (switch and read) in Hus, and enter it under **Reconfigure**.
+- **Actions unavailable**. Check **Einstellungen › Technik › Freigaben** in Hus. The return connection also needs **View and control** for switching.
 - **"Das geht nur in Hus selbst ..."** (only in Hus itself): If it is about a routine that locks up but opens nothing, turn off **Nur mit Face ID** for it under **Einstellungen › Abläufe**.
 - **Something open is unknown**: Look at the attribute `not_reporting`. It can be an empty battery, or a gate that only takes commands and never says whether it is closed. If the attribute is empty, it can be the contact at a door with a lock, if somebody has hidden that contact in Hus.
 - **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Hus may be holding back the event stream (`/api/v1/ereignisse`).
@@ -263,12 +279,17 @@ Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Ho
 
 Öffne den Link in Home Assistant. Nutzt du im Browser eine andere Adresse, öffne Hus dort und gib unter **Home Assistant** die sechsstellige Zahl ein. Vergleiche die Zahlen. Tippe nur bei gleicher Zahl in Hus auf **Erlauben** und gehe dann in Home Assistant weiter. Die Zahl gilt fünf Minuten.
 
-Bei älteren Versionen kannst du stattdessen einen Schlüssel eingeben. Den legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen.
+**Freigaben in Hus**. Neue Zugänge dürfen zunächst nur den Hauszustand lesen. Wähle beim Zahlenvergleich oder später unter **Einstellungen › Technik › Freigaben**, ob Home Assistant Abläufe starten und nachholen oder Rollläden bewegen darf. Sicherheitsereignisse, Passkey-Änderungen und Personennamen schaltest du einzeln ein. Sie sind anfangs aus. Personen- und Gerätedetails bleiben aus der Aufzeichnung der Entitätsattribute heraus. Für die manuelle Einrichtung gibt es unter **Schlüssel für Programme** die Auswahl **Home Assistant**.
 
-**Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
+**Zugriff von Hus**. Aktiviere **Rückverbindung erlauben**, falls Hus noch keinen Zugang zu Home Assistant hat. Wähle in Home Assistant **Nur anzeigen** für alle Gerätezustände oder **Anzeigen und steuern** für die Rechte eines normalen Benutzers, einschließlich Schlössern und Toren. Unter **Geräte & Dienste › Hus › Konfigurieren** kannst du den Modus des Systemkontos ändern. Entfernst du die Integration, entfernt Home Assistant das Konto.
+
+**Vor dem Verlassen**. „Haus bereit zum Verlassen“ prüft Fenster, Außentüren, Tore und Schlösser. Bei fehlender Rückmeldung bleibt „Hauszustand ungewiss“ an. Ein bekanntes Hindernis ergibt „Nein“, bei ausschließlich fehlenden Informationen bleibt das Ergebnis unbekannt. Die Integration zählt gekippte Fenster, offene Außentüren und Tore, nicht abgeschlossene Schlösser, laufende Maschinen und Abläufe. Sie zeigt die längste Öffnungsdauer in Minuten und pro Maschine „Läuft“ an.
 
 **Benutzen:** „Etwas offen“ ist nur dann aus, wenn sich alle Türen und Fenster melden und zu sind. Jeder Ablauf hat einen Sensor (ruht, läuft, hängt, fertig) und einen Knopf, außer er fragt nach Face ID. Für Automationen gibt es Ereignisse und Aktionen: „Ablauf starten“ kann auf das Ergebnis warten, und „Rollläden fahren“ lässt sie vor offenen Türen oben. Waschmaschine, Trockner und Spülmaschine haben je einen Sensor „Fertig um“. Du kannst ihn im Dashboard anzeigen, als Zeitauslöser verwenden und unter **Einstellungen > Sprachassistenten > Veröffentlichen** für Assist freigeben. Die Zeit kann sich während des Programms ändern. Assist sagt dazu, wenn Hus sie nur grob schätzt. Frag zum Beispiel:
 
+- „Was ist noch an?“
+- „Welche Fenster sind gekippt?“
+- „Kann ich das Haus verlassen?“
 - „Wann ist die Waschmaschine fertig?“
 - „Wann ist der Trockner im Keller fertig?“
 - „Ist alles zu?“

@@ -154,6 +154,5 @@ INTENT_MACHINE_FINISH: Final = "HusMachineFinish"
 
 # Repair issue prefixes
 REPAIR_AUTH_FAILED_PREFIX: Final = "auth_failed_"
-REPAIR_READ_ONLY_PREFIX: Final = "read_only_"
 REPAIR_UNREACHABLE_PREFIX: Final = "unreachable_"
 REPAIR_DISCONNECTED_PREFIX: Final = "disconnected_"

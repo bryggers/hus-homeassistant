@@ -60,7 +60,7 @@ async def test_pairing(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker)
     with patch("custom_components.hus.async_setup_entry", return_value=True):
         result = await flows.async_configure(form["flow_id"], {})
         assert result["step_id"] == "connect"
-        result = await flows.async_configure(form["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: False})
+        result = await flows.async_configure(form["flow_id"], {CONF_CONNECT_HOME_ASSISTANT: "off"})
     method, url, body, headers = aioclient_mock.mock_calls[0]
     assert (method, str(url), body) == (
         "POST",

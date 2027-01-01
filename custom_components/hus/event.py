@@ -67,6 +67,34 @@ class HusEventEntity(HusEntity, EventEntity):
     """Event entity triggered by Hus SSE events."""
 
     entity_description: HusEventEntityDescription
+    _unrecorded_attributes = frozenset(
+        {"id", "art", "name", "stand", "text", "wer", "geraet", "am", "haengt", "gestartet_am"}
+    )
+    _details: dict[str, Any] | None = None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Keep the live payload out of EventEntity's restored event data."""
+        return self._details
+
+    async def async_get_last_event_data(self) -> None:
+        """Never restore an earlier permission's event after a restart."""
+        return
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Drop details if their permission was revoked."""
+        info = self.coordinator.data.info
+        if self._details:
+            permission = "passkeys" if self._details.get("art") == "face_id" else "sicherheit"
+            if not info.allows("lesen") or (
+                self.entity_description.sse_event_type == SSE_EVENT_ACTIVITY
+                and not info.allows(permission)
+            ):
+                self._details = None
+            elif not info.allows("namen"):
+                self._details = {**self._details, "wer": None}
+        super()._handle_coordinator_update()
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to coordinator SSE event notifications."""
@@ -90,5 +118,8 @@ class HusEventEntity(HusEntity, EventEntity):
         if (event_type := description.types.get(value)) is None:
             _LOGGER.debug("No event type for %s %s", description.type_field, value)
             return
-        self._trigger_event(event_type, payload)
+        self._details = {
+            key: value for key, value in payload.items() if key in self._unrecorded_attributes
+        }
+        self._trigger_event(event_type)
         self.async_write_ha_state()

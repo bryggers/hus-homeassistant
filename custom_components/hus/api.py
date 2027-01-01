@@ -106,6 +106,7 @@ class HusApiClient:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._session = session
+        self._share_names = False
 
     @property
     def base_url(self) -> str:
@@ -168,6 +169,11 @@ class HusApiClient:
         if not isinstance(data, dict):
             raise HusConnectionError(f"Unexpected non-object JSON from Hus at {path}")
         try:
+            # Older servers may include names without a per-connection grant.
+            if path.startswith("/ablaeufe") and not self._share_names:
+                for routine in data.get("ablaeufe", [data.get("ablauf")]):
+                    if isinstance(routine, dict) and "wer" in routine:
+                        routine["wer"] = None
             return parse(data)
         except (AttributeError, KeyError, TypeError, ValueError) as err:
             raise HusConnectionError(f"Malformed answer from Hus at {path}: {err!r}") from err
@@ -180,7 +186,9 @@ class HusApiClient:
                 raise HusWrongAppError("The server at this address is not Hus")
             return HusInfo.from_dict(data)
 
-        return await self._request("GET", "/info", _parse)
+        info = await self._request("GET", "/info", _parse)
+        self._share_names = info.allows("namen")
+        return info
 
     async def async_get_house(
         self,
@@ -246,7 +254,7 @@ class HusApiClient:
         )
 
     async def async_connect_home_assistant(
-        self, *, url: str, access_token: str, replace: bool = False
+        self, *, url: str, access_token: str, replace: bool = False, read_only: bool = True
     ) -> None:
         """Give Hus access to Home Assistant via POST /api/v1/verbund."""
         await self._request(
@@ -258,7 +266,18 @@ class HusApiClient:
                 "url": url,
                 "schluessel": access_token,
                 "ersetzen": replace,
+                "nur_lesen": read_only,
             },
+            timeout=CONNECT_TIMEOUT_SECONDS,
+        )
+
+    async def async_update_access(self, *, read_only: bool) -> None:
+        """Synchronize the access mode of this integration's connection."""
+        await self._request(
+            "POST",
+            "/verbund",
+            dict,
+            json_body={"app": APP_HOME_ASSISTANT, "nur_lesen": read_only},
             timeout=CONNECT_TIMEOUT_SECONDS,
         )
 

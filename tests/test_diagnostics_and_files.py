@@ -100,7 +100,6 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
     assert diagnostics["routines"][0] == {
         "stand": "haengt",
         "wartet": 1,
-        "gestartet_am": "2026-12-22T21:41:07.000Z",
         "checks_by_state": {"haengt": 1, "gut": 1, "wartet": 1},
         "zuletzt": "fertig",
     }
@@ -110,6 +109,7 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
         *(API_KEY, "0123456789abcdef", "Musterhaus", "Anna", "Ida", "Garage", "Garagentor"),
         # People attach the file to a public issue, and a lock hangs on this address
         "example.net",
+        "2026-12-22T21:41:07.000Z",
         *("Esstisch", "Flur", "Ins Bett gehen", "gute-nacht", "lock.", "Wohnzimmer"),
     ):
         assert private not in text
@@ -151,7 +151,7 @@ def test_every_error_is_translated() -> None:
         *("cannot_connect", "invalid_auth", "invalid_url"),
     }
     setup_errors = {"access_denied", "not_hus", "redirected", "unknown"}
-    assert texts["options"]["error"].keys() == connect_errors
+    assert texts["options"]["error"].keys() == connect_errors | {"access_failed"}
     assert texts["config"]["error"].keys() == connect_errors | setup_errors | {
         "pair_denied",
         "pair_expired",

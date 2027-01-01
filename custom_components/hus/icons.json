@@ -1,6 +1,24 @@
 {
   "entity": {
     "binary_sensor": {
+      "house_ready_to_leave": {
+        "default": "mdi:home-lock-open",
+        "state": {
+          "on": "mdi:home-lock"
+        }
+      },
+      "house_state_uncertain": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-alert"
+        }
+      },
+      "machine_running": {
+        "default": "mdi:pause-circle-outline",
+        "state": {
+          "on": "mdi:play-circle-outline"
+        }
+      },
       "something_open": {
         "default": "mdi:window-closed-variant",
         "state": {
@@ -46,6 +64,27 @@
       }
     },
     "sensor": {
+      "tilted_windows": {
+        "default": "mdi:window-open-variant"
+      },
+      "open_exterior_doors": {
+        "default": "mdi:door-open"
+      },
+      "open_gates": {
+        "default": "mdi:gate-open"
+      },
+      "unlocked_locks": {
+        "default": "mdi:lock-open-variant"
+      },
+      "longest_opening_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "running_machines": {
+        "default": "mdi:play-circle-outline"
+      },
+      "running_routines": {
+        "default": "mdi:playlist-play"
+      },
       "finish_time": {
         "default": "mdi:clock-end"
       },

@@ -25,6 +25,7 @@ from .const import (
     EVENT_HUS,
     MIN_POLLING_INTERVAL,
     POLLING_WHEN_SSE_CONNECTED,
+    SSE_EVENT_ACTIVITY,
     SSE_EVENT_CONNECTION,
     SSE_EVENT_HOUSE,
     SSE_EVENT_ROUTINE,
@@ -158,6 +159,9 @@ class HusCoordinator(DataUpdateCoordinator[HusData]):
         changes: dict[str, Any] = {}
         if HusPart.INFO in parts:
             changes["info"] = await self.client.async_get_info()
+        info = changes.get("info") or self.data.info
+        if not info.allows("lesen"):
+            return {**changes, "house": HusHouse.hidden(), "routines": []}
         if HusPart.HOUSE in parts:
             changes["house"] = await self.client.async_get_house()
         if HusPart.ROUTINES in parts:
@@ -188,9 +192,7 @@ class HusCoordinator(DataUpdateCoordinator[HusData]):
                 ) from err
 
             self._consecutive_failures = 0
-            clear_contact_issues(
-                self.hass, self.config_entry.entry_id, may_write=not data.info.is_read_only
-            )
+            clear_contact_issues(self.hass, self.config_entry.entry_id)
             return data
 
     async def async_refresh_parts(self, *parts: HusPart) -> None:
@@ -253,7 +255,7 @@ class HusCoordinator(DataUpdateCoordinator[HusData]):
     @callback
     def _async_check_connection(self) -> None:
         """Give Hus some time to connect before that becomes a repair."""
-        if self.data.house.is_connected:
+        if self.data.house.is_connected or not self.data.info.allows("lesen"):
             self._async_stop_waiting_for_connection()
             clear_disconnected_issue(self.hass, self.config_entry.entry_id)
         elif self._cancel_disconnected is None:
@@ -342,10 +344,20 @@ class HusCoordinator(DataUpdateCoordinator[HusData]):
     @callback
     def _dispatch_structured_event(self, event_type: str, data: dict[str, Any]) -> None:
         """Fire HA bus event and notify event entity listeners."""
+        info = self.data.info
+        if not info.allows("lesen"):
+            return
+        if event_type == SSE_EVENT_ACTIVITY and not info.allows(
+            "passkeys" if data.get("art") == "face_id" else "sicherheit"
+        ):
+            return
+        if not info.allows("namen") and "wer" in data:
+            data = {**data, "wer": None}
+        # Bus events may be recorded independently of the entity attributes.
         self.hass.bus.async_fire(
             EVENT_HUS,
             {
-                **data,
+                **{key: data[key] for key in ("id", "art", "stand") if key in data},
                 "entry_id": self.config_entry.entry_id,
                 "instance_id": self.config_entry.unique_id,
                 "event_type": event_type,

@@ -25,6 +25,7 @@ from .conftest import (
     BEDTIME_DONE,
     BEDTIME_RUNNING,
     BEDTIME_STUCK,
+    FULL_INFO,
     HOUSE_CLOSED,
     HOUSE_PAYLOAD,
     LEAVING,
@@ -61,7 +62,7 @@ async def entry(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
 ) -> MockConfigEntry:
     """Set up Hus."""
-    await setup_entry(hass, aioclient_mock, mock_config_entry)
+    await setup_entry(hass, aioclient_mock, mock_config_entry, info=FULL_INFO)
     aioclient_mock.mock_calls.clear()
     return mock_config_entry
 
@@ -373,3 +374,34 @@ async def test_choosing_the_instance(
     with pytest.raises(ServiceValidationError) as err:
         await call(hass, "get_status")
     assert err.value.translation_key == "entry_not_loaded"
+
+
+@pytest.mark.parametrize(
+    ("action", "options", "grants"),
+    [
+        ("run_routine", {"routine": "gute-nacht"}, {"lesen": True, "rolllaeden": True}),
+        ("retry_routine", {"routine": "gute-nacht"}, {"lesen": True}),
+        ("set_covers", {"position": 20}, {"lesen": True, "ablaeufe": True}),
+        ("get_status", {}, {"verbinden": True}),
+    ],
+)
+async def test_permissions_are_independent(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    action: str,
+    options: dict[str, Any],
+    grants: dict[str, bool],
+) -> None:
+    """Don't run a disabled action, even with a legacy write scope."""
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, info={**FULL_INFO, "freigaben": grants}
+    )
+    if not grants.get("lesen"):
+        assert not requests(aioclient_mock, "GET", "/haus")
+        assert not requests(aioclient_mock, "GET", "/ablaeufe")
+    aioclient_mock.mock_calls.clear()
+    with pytest.raises(ServiceValidationError) as err:
+        await call(hass, action, **options)
+    assert err.value.translation_key == "permission_denied"
+    assert not aioclient_mock.mock_calls

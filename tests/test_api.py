@@ -30,6 +30,7 @@ from .conftest import (
     BEDTIME_DONE,
     BEDTIME_RUNNING,
     BEDTIME_STUCK,
+    FULL_INFO,
     HOUSE_DISCONNECTED,
     HOUSE_PAYLOAD,
     INFO_PAYLOAD,
@@ -55,7 +56,7 @@ async def client(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Hu
 
 async def test_read_endpoints(client: HusApiClient, aioclient_mock: AiohttpClientMocker) -> None:
     """Test every GET endpoint and the bearer header."""
-    mock_standard_endpoints(aioclient_mock)
+    mock_standard_endpoints(aioclient_mock, info=FULL_INFO)
     assert client.base_url == BASE_URL
 
     info = await client.async_get_info()
@@ -95,7 +96,10 @@ async def test_write_endpoints(client: HusApiClient, aioclient_mock: AiohttpClie
 
     assert (await client.async_start_routine("gute-nacht")).stand == "laeuft"
     result = await client.async_retry_routine("gute-nacht")
-    assert result.to_dict() == {"versucht": ["Garagentor"], "ablauf": BEDTIME_RUNNING}
+    assert result.to_dict() == {
+        "versucht": ["Garagentor"],
+        "ablauf": {**BEDTIME_RUNNING, "wer": None},
+    }
     moved = await client.async_set_covers("raum:kueche", 30)
     assert moved.to_dict() == {"hinweis": "Bleibt oben.", "ausgelassen": [left_out]}
     assert requests(aioclient_mock, "POST", "/schalten") == [
@@ -104,7 +108,7 @@ async def test_write_endpoints(client: HusApiClient, aioclient_mock: AiohttpClie
 
     await client.async_connect_home_assistant(url="http://ha", access_token="t")
     await client.async_connect_home_assistant(url="http://ha", access_token="t", replace=True)
-    connect = {"app": "home_assistant", "url": "http://ha", "schluessel": "t"}
+    connect = {"app": "home_assistant", "url": "http://ha", "schluessel": "t", "nur_lesen": True}
     assert requests(aioclient_mock, "POST", "/verbund") == [
         {**connect, "ersetzen": False},
         {**connect, "ersetzen": True},

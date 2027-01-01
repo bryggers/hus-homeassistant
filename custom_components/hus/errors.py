@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -16,10 +15,6 @@ from .api import (
     HusNotFoundError,
 )
 from .const import DOMAIN
-from .repairs import create_read_only_issue
-
-if TYPE_CHECKING:
-    from .coordinator import HusCoordinator
 
 
 def error_translation(err: HusApiError) -> tuple[str, dict[str, str] | None]:
@@ -46,18 +41,9 @@ def to_ha_error(err: HusApiError) -> HomeAssistantError:
 
 
 @contextmanager
-def translated_errors(coordinator: HusCoordinator) -> Iterator[None]:
-    """Raise API errors inside the block as translated Home Assistant exceptions.
-
-    A key that may only read is fine until something needs more. Then a repair says
-    how to change that, because the error itself may end up in a log nobody reads.
-    """
+def translated_errors() -> Iterator[None]:
+    """Report refused actions without opening repairs for intentional choices."""
     try:
         yield
-    except HusForbiddenError as err:
-        if not coordinator.data.info.is_read_only:
-            raise to_ha_error(err) from err
-        create_read_only_issue(coordinator.hass, coordinator.config_entry)
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="read_only") from err
     except HusApiError as err:
         raise to_ha_error(err) from err

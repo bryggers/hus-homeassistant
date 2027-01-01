@@ -1,21 +1,20 @@
 """Tests for all Hus entity platforms."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import aiohttp
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hus.const import (
     ACTIVITY_TYPES,
-    DOMAIN,
     PLATFORMS,
     ROUTINE_EVENT_TYPES,
 )
 from custom_components.hus.models import HusSseEvent
-from custom_components.hus.repairs import read_only_issue_id
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
 from homeassistant.const import (
     ATTR_ENTITY_ID,
@@ -36,6 +35,7 @@ from .conftest import (
     BEDTIME_DONE,
     BEDTIME_RUNNING,
     BEDTIME_STUCK,
+    FULL_INFO,
     HOUSE_CLOSED,
     HOUSE_DISCONNECTED,
     HOUSE_PAYLOAD,
@@ -44,6 +44,7 @@ from .conftest import (
     LAST_RUN,
     LEAVING,
     WASHER,
+    advance,
     check,
     get_state,
     house,
@@ -235,12 +236,15 @@ async def test_attributes_stay_small(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
 ) -> None:
     """Test long lists do not end up in the state machine."""
-    many = [opening(f"Fenster {number}") for number in range(1, 40)]
+    many = [opening(f"Fenster {number}", "gekippt") for number in range(1, 40)]
     await setup_entry(hass, aioclient_mock, mock_config_entry, haus=house(*many))
-    assert len(get_state(hass, SOMETHING_OPEN).attributes["open"]) == 10
-    sensor = get_state(hass, "sensor.hus_open_doors_and_windows")
-    assert sensor.state == "39"
-    assert len(sensor.attributes["openings"]) == 10
+    assert len(get_state(hass, SOMETHING_OPEN).attributes["tilted"]) == 10
+    for entity in ("sensor.hus_open_doors_and_windows", "sensor.hus_tilted_windows"):
+        sensor = get_state(hass, entity)
+        assert sensor.state == "39"
+        assert len(sensor.attributes["openings"]) == 10
+        assert sensor.state_info is not None
+        assert "openings" in sensor.state_info["unrecorded_attributes"]
 
 
 @pytest.mark.parametrize(
@@ -295,12 +299,16 @@ async def test_routine_sensor(
     attributes: dict[str, Any],
 ) -> None:
     """Test every routine has a sensor that says how it is going."""
-    await setup_entry(hass, aioclient_mock, mock_config_entry, ablaeufe=routines(payload))
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, info=FULL_INFO, ablaeufe=routines(payload)
+    )
     sensor = get_state(hass, BEDTIME)
     assert sensor.state == state
     assert sensor.attributes[ATTR_FRIENDLY_NAME] == "Hus Ins Bett gehen"
     assert sensor.attributes["options"] == ["idle", "running", "stuck", "done"]
     assert {key: sensor.attributes[key] for key in attributes} == attributes
+    assert sensor.state_info is not None
+    assert {"started_by", "stuck", "last_stuck"} <= sensor.state_info["unrecorded_attributes"]
 
 
 async def test_routines_come_and_go(
@@ -442,6 +450,8 @@ async def test_disabled_by_default(
     } == {
         ("binary_sensor", "something_open"),
         ("binary_sensor", "locks"),
+        ("binary_sensor", "house_ready_to_leave"),
+        ("binary_sensor", "house_state_uncertain"),
         ("binary_sensor", "something_stuck"),
         ("binary_sensor", "home_assistant_connected"),
         ("binary_sensor", "sse_connected"),
@@ -453,6 +463,13 @@ async def test_disabled_by_default(
         ("sensor", "open"),
         ("sensor", "lights_on"),
         ("sensor", "not_reporting"),
+        ("sensor", "tilted_windows"),
+        ("sensor", "open_exterior_doors"),
+        ("sensor", "open_gates"),
+        ("sensor", "unlocked_locks"),
+        ("sensor", "longest_opening_duration"),
+        ("sensor", "running_machines"),
+        ("sensor", "running_routines"),
         ("sensor", "routine_gute-nacht"),
         ("sensor", "routine_aus-dem-haus"),
     }
@@ -479,16 +496,28 @@ async def test_unavailable_without_hus(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
 ) -> None:
     """Test entities say so when Hus is gone, and come back."""
-    await setup_entry(hass, aioclient_mock, mock_config_entry)
-    entity_ids = [SOMETHING_OPEN, LOCKS, STUCK, BEDTIME, START_BEDTIME, RETRY]
+    await setup_entry(hass, aioclient_mock, mock_config_entry, haus=HOUSE_CLOSED)
+    entity_ids = [
+        SOMETHING_OPEN,
+        LOCKS,
+        STUCK,
+        BEDTIME,
+        START_BEDTIME,
+        RETRY,
+        "binary_sensor.hus_house_ready_to_leave",
+    ]
+    uncertainty = "binary_sensor.hus_house_state_uncertain"
+    assert get_state(hass, uncertainty).state == STATE_OFF
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{API}/info", exc=aiohttp.ClientError("down"))
     await mock_config_entry.runtime_data.async_refresh()
     assert {get_state(hass, entity_id).state for entity_id in entity_ids} == {STATE_UNAVAILABLE}
+    assert get_state(hass, uncertainty).state == STATE_ON
 
-    await refresh(hass, aioclient_mock, mock_config_entry)
+    await refresh(hass, aioclient_mock, mock_config_entry, haus=HOUSE_CLOSED)
     assert STATE_UNAVAILABLE not in {get_state(hass, entity_id).state for entity_id in entity_ids}
+    assert get_state(hass, uncertainty).state == STATE_OFF
 
 
 def test_every_kind_in_the_log_is_known() -> None:
@@ -516,7 +545,7 @@ async def test_event_entities(
     types: dict[str, str],
 ) -> None:
     """Test every kind ends up on its entity with a type to trigger on."""
-    await setup_entry(hass, aioclient_mock, mock_config_entry)
+    await setup_entry(hass, aioclient_mock, mock_config_entry, info=FULL_INFO)
     coordinator = mock_config_entry.runtime_data
     assert get_state(hass, entity_id).state == STATE_UNKNOWN
     # Anything else would be a lie, and worse than nothing for a lock
@@ -646,29 +675,15 @@ async def test_a_key_that_may_only_read(
     aioclient_mock: AiohttpClientMocker,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test such a key is fine until something needs more, then a repair explains it."""
+    """Read-only is a deliberate choice. Do not offer actions or suggest a repair."""
     read_only = {**INFO_PAYLOAD, "bereich": "lesen"}
     await setup_entry(hass, aioclient_mock, mock_config_entry, info=read_only)
-    issue_id = read_only_issue_id(mock_config_entry.entry_id)
+    assert get_state(hass, BEDTIME).state == "stuck"
+    for entity_id in (START_BEDTIME, RETRY):
+        assert get_state(hass, entity_id).state == STATE_UNAVAILABLE
     assert not issue_registry.issues
-
-    aioclient_mock.post(
-        f"{API}/ablaeufe/gute-nacht/starten",
-        status=403,
-        json={"fehler": "Dieser Schlüssel darf nur lesen."},
-    )
-    with pytest.raises(HomeAssistantError) as err:
-        await press(hass, START_BEDTIME)
-    assert err.value.translation_key == "read_only"
-    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
-    assert issue is not None
-    assert issue.translation_key == "read_only"
-
-    await refresh(hass, aioclient_mock, mock_config_entry, info=read_only)
-    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
-    # With another key it is settled
     await refresh(hass, aioclient_mock, mock_config_entry)
-    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+    assert get_state(hass, START_BEDTIME).state != STATE_UNAVAILABLE
 
 
 @pytest.mark.parametrize(
@@ -758,3 +773,163 @@ async def test_machine_finish(
     assert get_state(hass, entity).state == STATE_UNAVAILABLE
     await update()
     assert hass.states.get(entity) is None
+
+
+async def test_house_summary_counts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    payload = house(
+        opening("Dachfenster", "gekippt"),
+        opening("Terrassentür", kind="terrasse"),
+        opening("Haustür", kind="tuer"),
+        opening("Hoftor", kind="tor"),
+        locks=(lock("Haustür", "offen"),),
+        maschinen=[{**WASHER, "fertig_um": None}],
+    )
+    await setup_entry(
+        hass, aioclient_mock, mock_config_entry, haus=payload, ablaeufe=routines(BEDTIME_RUNNING)
+    )
+
+    def count(key: str) -> str:
+        return get_state(hass, f"sensor.hus_{key}").state
+
+    assert count("tilted_windows") == "1"
+    assert count("open_exterior_doors") == "2"
+    assert count("open_gates") == "1"
+    assert count("unlocked_locks") == "1"
+    assert count("running_machines") == "1"
+    assert count("running_routines") == "1"
+
+    await refresh(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        haus=house(
+            locks=(lock("Haustür", None),),
+            not_reporting=(silent("Hoftor", "tor"),),
+            maschinen=[{**WASHER, "laeuft": None}],
+        ),
+        ablaeufe=routines(routine("gute-nacht", "Ins Bett gehen", stand="new")),
+    )
+    assert count("tilted_windows") == "0"
+    assert count("open_gates") == STATE_UNKNOWN
+    assert count("unlocked_locks") == STATE_UNKNOWN
+    assert count("running_machines") == STATE_UNKNOWN
+    assert count("running_routines") == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("payload", "ready", "uncertain"),
+    [
+        (house(locks=()), STATE_ON, STATE_OFF),
+        (HOUSE_DISCONNECTED, STATE_UNKNOWN, STATE_ON),
+        (house(uncertain=(silent("Hoftor", "tor"),)), STATE_UNKNOWN, STATE_ON),
+        (house(uncertain=(silent("Haustür", "schloss"),)), STATE_UNKNOWN, STATE_ON),
+        (house(locks=(lock("Haustür", "zu", "offen"),)), STATE_OFF, STATE_OFF),
+        (house(locks=(lock("Haustür", "zu", "unbekannt"),)), STATE_UNKNOWN, STATE_ON),
+        (
+            house(opening("Dachfenster", "gekippt"), locks=(lock("Haustür", None),)),
+            STATE_OFF,
+            STATE_ON,
+        ),
+    ],
+)
+async def test_departure_safety(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    payload: dict[str, Any],
+    ready: str,
+    uncertain: str,
+) -> None:
+    await setup_entry(hass, aioclient_mock, mock_config_entry, haus=payload)
+    assert get_state(hass, "binary_sensor.hus_house_ready_to_leave").state == ready
+    assert get_state(hass, "binary_sensor.hus_house_state_uncertain").state == uncertain
+
+
+async def test_longest_opening_duration(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-22T14:40:00Z")
+    window = opening("Dachfenster", "gekippt")
+    door = {**opening("Terrassentür", kind="terrasse"), "seit": "2026-12-22T14:37:00Z"}
+    await setup_entry(hass, aioclient_mock, mock_config_entry, haus=house(window, door))
+    entity = "sensor.hus_longest_opening_duration"
+    assert get_state(hass, entity).state == "8"
+    aioclient_mock.clear_requests()
+    # Use the long SSE backstop interval so only the local timer is due.
+    mock_config_entry.runtime_data._set_sse_state(True)
+    await advance(hass, freezer, timedelta(minutes=1))
+    assert get_state(hass, entity).state == "9"
+    assert not aioclient_mock.mock_calls
+
+    for bad_time in (
+        None,
+        "invalid",
+        "2026-02-31T14:37:00Z",
+        "2026-12-22T14:37:00",
+        "2030-01-02T13:45:00Z",
+    ):
+        await refresh(
+            hass, aioclient_mock, mock_config_entry, haus=house(window, {**door, "seit": bad_time})
+        )
+        assert get_state(hass, entity).state == STATE_UNKNOWN
+    await refresh(hass, aioclient_mock, mock_config_entry, haus=HOUSE_CLOSED)
+    assert get_state(hass, entity).state == "0"
+
+
+async def test_machine_running_entity(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = mock_config_entry
+    machine = {**WASHER, "fertig_um": None}
+    await setup_entry(hass, aioclient_mock, entry, haus=house(maschinen=[machine]))
+    entity = "binary_sensor.hus_willi_running"
+    assert get_state(hass, entity).state == STATE_ON
+
+    for running, state in ((False, STATE_OFF), (None, STATE_UNKNOWN)):
+        machine = {**machine, "name": "Wanda", "laeuft": running}
+        await refresh(hass, aioclient_mock, entry, haus=house(maschinen=[machine]))
+        assert get_state(hass, entity).state == state
+        assert "Wanda" in get_state(hass, entity).name
+
+    await refresh(hass, aioclient_mock, entry, haus=HOUSE_DISCONNECTED)
+    assert get_state(hass, entity).state == STATE_UNAVAILABLE
+    await refresh(hass, aioclient_mock, entry, haus=HOUSE_CLOSED)
+    assert hass.states.get(entity) is None
+
+
+async def test_private_events_and_revoked_permissions(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Require explicit grants, including for servers without individual permissions."""
+    await setup_entry(hass, aioclient_mock, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data
+    log = "event.hus_activity"
+    for kind in ("face_id", "aufgeschlossen"):
+        coordinator._handle_sse_event(HusSseEvent("protokoll", {"art": kind, "wer": "Anna"}))
+        assert get_state(hass, log).state == STATE_UNKNOWN
+    assert get_state(hass, BEDTIME).attributes["started_by"] is None
+    await refresh(hass, aioclient_mock, mock_config_entry, info=FULL_INFO)
+    coordinator._handle_sse_event(
+        HusSseEvent("protokoll", {"art": "aufgeschlossen", "wer": "Anna", "geraet": {"id": "a"}})
+    )
+    state = get_state(hass, log)
+    assert state.attributes["wer"] == "Anna"
+    assert state.state_info is not None
+    assert {"wer", "geraet", "text", "haengt"} <= state.state_info["unrecorded_attributes"]
+    await refresh(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        info={**FULL_INFO, "freigaben": {"lesen": True, "sicherheit": True}},
+    )
+    assert get_state(hass, log).attributes["wer"] is None
+    await refresh(
+        hass, aioclient_mock, mock_config_entry, info={**FULL_INFO, "freigaben": {"lesen": False}}
+    )
+    assert "geraet" not in get_state(hass, log).attributes
+    assert get_state(hass, BEDTIME).state == STATE_UNAVAILABLE
