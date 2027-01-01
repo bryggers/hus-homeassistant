@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.0
+
+Pair a tablet or monitor with an eight-digit code under **Einstellungen › Bildschirme › Bildschirm verbinden**. Set up direct access in the app’s `origin` option first.
+
+- Choose a view for the hallway, kitchen, garage, laundry room or living room. There’s also a lighting plan and a night view. Existing kitchen displays keep their current layout.
+- Each screen starts in view-only mode. You can allow it to control individual lights and blinds in the lighting plan and living room views.
+- Choose who appears under **Unterwegs** and when the screen switches to the night view.
+
 ## 0.27.0
 
 Under “Einstellungen › Maschinen”, you can now add, edit and remove household appliances.

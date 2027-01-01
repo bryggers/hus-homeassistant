@@ -66,9 +66,15 @@ Hus controls your home. Do not make it available on the open internet, a VPN is 
 
 ### Wall tablet
 
-Set up direct access as described above. In Hus, check that **Einstellungen > Technik > Mit Passwort** is on. Under **Einstellungen > Personen**, choose **Bildschirm an der Wand** and confirm the invitation.
+Set up direct access as described above. Use a separate browser on the tablet where nobody else is signed in. Anyone at the screen can use the account.
 
-Open the link on the tablet in a browser where nobody else is signed in. It works once and expires after seven days. Give the tablet its own username and password. Hus opens the wall view at `/wand`. The tablet cannot control devices. If the session expires, sign in again with the tablet’s account.
+1. On your phone, open **Einstellungen > Bildschirme > Bildschirm verbinden** with the role **Alles**.
+2. On the tablet, open the address shown on your phone. It ends in `/anmelden/bildschirm`. Leave the page open.
+3. Enter the eight digits on your phone within five minutes, name the screen and confirm. The tablet opens the wall view at `/wand`. Keep using the same browser.
+
+Choose a view and night hours for each screen under **Einstellungen > Bildschirme**. A new screen only shows information. In **Lichtplan** and **Wohnzimmer**, you can allow anyone at the screen to operate specific lights and blinds. Choose separately who appears under **Unterwegs**.
+
+If the tablet loses its session, remove its account under **Einstellungen > Personen** and pair it again. To use a password instead, turn on **Einstellungen > Technik > Mit Passwort** and choose **Bildschirm an der Wand** under **Einstellungen > Personen**. The invitation works once and expires after seven days.
 
 ### Notifications
 
