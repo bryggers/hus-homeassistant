@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG HUS_IMAGE=ghcr.io/bryggers/hus:0.28.0
+ARG HUS_IMAGE=ghcr.io/bryggers/hus:0.28.1
 ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 
 FROM ${HUS_IMAGE} AS hus
@@ -8,7 +8,7 @@ FROM ${HUS_IMAGE} AS hus
 FROM ${BUILD_FROM}
 
 ARG BUILD_ARCH=amd64
-ARG BUILD_VERSION=0.28.0
+ARG BUILD_VERSION=0.28.1
 
 # No TZ: The Supervisor sets the time zone of Home Assistant, and without it Hus asks
 # Home Assistant.

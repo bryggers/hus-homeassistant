@@ -174,7 +174,7 @@ def test_versions_agree() -> None:
     assert re.findall(r"^## (.*)$", changelog, re.MULTILINE)[0] == version
 
 
-@pytest.mark.parametrize("version", ["0.28.0", "0.28.0.1"])
+@pytest.mark.parametrize("version", ["0.28.1", "0.28.1.1"])
 def test_image_of_hus_the_workflow_takes(tmp_path: Path, version: str) -> None:
     """Test the workflow, which overrides the image in the Dockerfile, takes the same one."""
     workflow = yaml.safe_load(
@@ -194,7 +194,7 @@ def test_image_of_hus_the_workflow_takes(tmp_path: Path, version: str) -> None:
     )
     output = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
     assert f"version={version}" in output
-    assert "hus_image=ghcr.io/bryggers/hus:0.28.0" in output
+    assert "hus_image=ghcr.io/bryggers/hus:0.28.1" in output
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 name: Hus
-version: "0.28.0"
+version: "0.28.1"
 slug: hus
 description: Your home as a floor plan, with lights, covers, doors, and power, through Home Assistant
 url: https://github.com/bryggers/hus-homeassistant

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+If you run Hus 0.28.1 or later in Docker, enter its address in Home Assistant and leave the API key blank. Open the link, compare the six-digit number in both apps and approve the connection in Hus. Confirm in Home Assistant within five minutes. An adult must approve the connection in Hus.
+
 ## 0.28.0
 
 Pair a tablet or monitor with an eight-digit code under **Einstellungen › Bildschirme › Bildschirm verbinden**. Set up direct access in the app’s `origin` option first.
