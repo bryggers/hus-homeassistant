@@ -153,6 +153,12 @@ def test_every_error_is_translated() -> None:
     setup_errors = {"access_denied", "not_hus", "redirected", "unknown"}
     assert texts["options"]["error"].keys() == connect_errors
     assert texts["config"]["error"].keys() == connect_errors | setup_errors | {
+        "pair_denied",
+        "pair_expired",
+        "pair_invalid",
+        "pair_pending",
+        "pair_rate_limit",
+        "pair_unsupported",
         "app_cannot_connect",
         "redirected_reauth",
     }

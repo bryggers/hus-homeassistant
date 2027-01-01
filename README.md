@@ -47,7 +47,6 @@ Changes in Hus arrive in Home Assistant right away through a live connection. If
 
 - Home Assistant 2026.12 or newer
 - Hus 0.12 or newer. If you run it as an app, skip the rest and only confirm the discovered integration.
-- An API key for it, created in Hus under **Einstellungen › Technik › Schlüssel für Programme** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
 
 <!-- ha-marketplace:exclude-start -->
 ### Installation
@@ -71,10 +70,13 @@ Copy `custom_components/hus` into the folder `custom_components` of your Home As
 
 Go to **Settings > Devices & services > Add integration**, and select **Hus**. If you run Hus as a Home Assistant app, it is discovered, and you only have to confirm it.
 
-| Field | |
-|---|---|
-| URL | Address at which Home Assistant reaches Hus, for example `https://hus.example.net` |
-| API key | Starts with `hus_` |
+If you already run Hus on your own server, for example in Docker, you can connect without copying a key.
+
+1. Enter the address Home Assistant uses to reach Hus, for example `https://hus.example.net`. Leave **API key** blank.
+2. Open the link in Home Assistant. If you use a different address in your browser, open Hus there and enter the six-digit number under **Home Assistant**.
+3. Compare the numbers. Only if they match, select **Erlauben** (allow) in Hus. Then continue in Home Assistant. The number expires after five minutes.
+
+If your version of Hus does not support approval, update it or enter an API key starting with `hus_` in step 1. Create it in Hus under **Einstellungen › Technik › Schlüssel für Programme** (settings, keys). Choose **schalten und lesen** (switch and read). With **nur lesen** (read only), you can see everything, but starting routines and moving covers ends in an error message.
 
 #### Access to Home Assistant
 
@@ -257,7 +259,11 @@ Hus ist eine selbst gehostete App, die ein Haus als Grundriss zeigt und über Ho
 
 **Als App:** Läuft Home Assistant OS, installierst du Hus über den Knopf oben direkt dort, mit eigener Datenbank und einer Seite in der Seitenleiste. Schalte dort **In Seitenleiste anzeigen** ein und starte die App. Räume und Geräte sind sofort da. Danach Home Assistant einmal neu starten und die entdeckte Integration bestätigen. Aufschließen mit Face ID und Mitteilungen brauchen eine eigene Adresse mit HTTPS, siehe [Anleitung der App](hus/DOCS.md#direct-access).
 
-**Mit eigenem Server:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Den Schlüssel dafür legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen.
+**Mit eigenem Server:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/hus-homeassistant` eintragen und **Hus** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Hus** hinzufügen. Gib die Adresse deines Hus-Servers ein und lass das Schlüsselfeld leer.
+
+Öffne den Link in Home Assistant. Nutzt du im Browser eine andere Adresse, öffne Hus dort und gib unter **Home Assistant** die sechsstellige Zahl ein. Vergleiche die Zahlen. Tippe nur bei gleicher Zahl in Hus auf **Erlauben** und gehe dann in Home Assistant weiter. Die Zahl gilt fünf Minuten.
+
+Bei älteren Versionen kannst du stattdessen einen Schlüssel eingeben. Den legst du in Hus unter **Einstellungen › Technik › Schlüssel für Programme** an, dort **schalten und lesen** wählen.
 
 **Zugang zu Home Assistant:** Hat Hus noch keinen, kann die Integration ihn einrichten, ohne dass du einen Token kopierst. Dafür entsteht ein eigener Benutzer „Hus“ ohne Administratorrechte, der mit der Integration wieder verschwindet. Hus kann damit alles sehen und schalten, was ein normaler Benutzer darf, auch Schlösser und Tore. Feinere Rechte kennt Home Assistant für Token nicht.
 

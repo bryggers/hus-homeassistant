@@ -3,15 +3,19 @@
     "step": {
       "user": {
         "title": "Connect to Hus",
-        "description": "Enter the address of your Hus server and an API key. Create the key in Hus under Einstellungen › Technik › Schlüssel für Programme (settings, keys), and choose \"schalten und lesen\" (switch and read) there.",
+        "description": "Enter the address of Hus. Leave the API key blank to approve the connection in Hus.",
         "data": {
           "url": "URL",
           "api_key": "API key"
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Hus, for example {example_url}",
-          "api_key": "Starts with hus_. With the scope \"lesen\", Home Assistant can show everything, but not start routines or move covers."
+          "api_key": "Alternatively, create a key in Hus under Einstellungen › Technik › Schlüssel für Programme. Choose “schalten und lesen”."
         }
+      },
+      "pair": {
+        "title": "Approve the connection in Hus",
+        "description": "[Open Hus]({url}) and compare the number with **{user_code}**. Select **Erlauben** (allow) only if the numbers match. Then continue here.\n\nIf you use a different address in your browser, open Hus there and enter the number under **Home Assistant**. It is valid for five minutes."
       },
       "hassio_confirm": {
         "title": "Hus app found",
@@ -64,7 +68,13 @@
       "unknown": "Unexpected error. The log has the details.",
       "home_assistant_not_found": "Hus did not reach Home Assistant at this address. Change it, or untick the box to skip this. Hus says: {reason}",
       "home_assistant_conflict": "Hus already has access to a Home Assistant. Disconnect it in Hus first, or untick the box to skip this. Hus says: {reason}",
-      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}"
+      "home_assistant_failed": "Hus did not accept the connection. Untick the box to skip this. Hus says: {reason}",
+      "pair_pending": "Still waiting for approval. Compare the number in Hus and select “Erlauben” (allow), then continue here.",
+      "pair_expired": "The request expired, was declined or has already been used. Leave the API key blank to request a new number.",
+      "pair_denied": "Hus could not create a key. Check your permissions and the number of keys in Hus.",
+      "pair_rate_limit": "Too many requests. Wait a little and try again.",
+      "pair_unsupported": "Approval is unavailable at this address. Update Hus or enter an API key.",
+      "pair_invalid": "Hus returned an invalid response. Check the address or enter an API key."
     },
     "abort": {
       "already_configured": "This Hus server is already set up.",

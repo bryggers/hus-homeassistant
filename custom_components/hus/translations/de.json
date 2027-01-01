@@ -3,15 +3,19 @@
     "step": {
       "user": {
         "title": "Mit Hus verbinden",
-        "description": "Gib die Adresse deines Hus-Servers und einen Schlüssel ein. Den Schlüssel legst du in Hus unter Einstellungen › Technik › Schlüssel für Programme an, dort „schalten und lesen“ wählen.",
+        "description": "Gib die Adresse von Hus ein. Lass das Schlüsselfeld leer, um die Verbindung in Hus zu bestätigen.",
         "data": {
           "url": "Adresse (URL)",
           "api_key": "Schlüssel"
         },
         "data_description": {
           "url": "Adresse, unter der Home Assistant Hus erreicht, zum Beispiel {example_url}",
-          "api_key": "Beginnt mit hus_. Mit dem Bereich „lesen“ kann Home Assistant alles anzeigen, aber keine Abläufe starten und keine Rollläden fahren."
+          "api_key": "Alternativ kannst du in Hus unter Einstellungen › Technik › Schlüssel für Programme einen Schlüssel für „schalten und lesen“ anlegen."
         }
+      },
+      "pair": {
+        "title": "Verbindung in Hus bestätigen",
+        "description": "[Hus öffnen]({url}) und die Zahl mit **{user_code}** vergleichen. Tippe nur bei gleicher Zahl auf **Erlauben**. Gehe dann hier weiter.\n\nÖffnest du Hus im Browser unter einer anderen Adresse, gib dort unter **Home Assistant** die Zahl ein. Sie gilt fünf Minuten."
       },
       "hassio_confirm": {
         "title": "Hus-App gefunden",
@@ -64,7 +68,13 @@
       "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll.",
       "home_assistant_not_found": "Hus erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
       "home_assistant_conflict": "Hus hat schon einen Zugang zu einem Home Assistant. Trenne ihn zuerst in Hus, oder nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
-      "home_assistant_failed": "Hus hat die Verbindung nicht angenommen. Nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}"
+      "home_assistant_failed": "Hus hat die Verbindung nicht angenommen. Nimm das Häkchen weg, um das zu überspringen. Hus sagt: {reason}",
+      "pair_pending": "Die Bestätigung fehlt noch. Vergleiche die Zahl in Hus und tippe dort auf „Erlauben“. Gehe dann hier weiter.",
+      "pair_expired": "Die Anfrage ist abgelaufen, wurde abgelehnt oder schon verwendet. Lass das Schlüsselfeld leer, um eine neue Zahl anzufordern.",
+      "pair_denied": "Hus konnte keinen Schlüssel erstellen. Prüfe deine Berechtigung und die Anzahl der Schlüssel in Hus.",
+      "pair_rate_limit": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
+      "pair_unsupported": "An dieser Adresse ist keine Bestätigung möglich. Aktualisiere Hus oder gib einen Schlüssel ein.",
+      "pair_invalid": "Die Antwort von Hus ist ungültig. Prüfe die Adresse oder gib einen Schlüssel ein."
     },
     "abort": {
       "already_configured": "Dieser Hus-Server ist schon eingerichtet.",
