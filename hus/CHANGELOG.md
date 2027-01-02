@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.3
+
+At large text sizes, the open and close buttons for doors and gates overlapped and you could hit the wrong one. They now sit below each other with space in between.
+
+- Main buttons stay bold in dark mode and turn grey while waiting.
+- ⌘F and Ctrl+F jump to search. A ring shows where you type.
+- VoiceOver reads the full names of fields in sheets.
+
 ## 0.28.2.1
 
 The bundled integration keeps the three new Assist questions and uses translation fields supported by Home Assistant.
