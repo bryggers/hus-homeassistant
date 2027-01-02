@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.4
+
+On the floor plan, the waves around a playing HomePod stopped at the edge of its room even without a wall. They now continue into the open room next to it.
+
+- The light of a TV follows the same rule.
+- A double tap no longer hits a button in the first sheet you open after loading.
+
 ## 0.28.3
 
 At large text sizes, the open and close buttons for doors and gates overlapped and you could hit the wrong one. They now sit below each other with space in between.
